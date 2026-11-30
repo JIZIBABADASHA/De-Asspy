@@ -5,6 +5,10 @@
 #include <iterator>
 #include <cstdio>
 #include <sys/stat.h>
+#if defined(__SSE__) || defined(_M_X64) || defined(_M_IX86)
+#include <xmmintrin.h>
+#define PRODSP_SSE 1
+#endif
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -52,7 +56,7 @@ struct ConvState {
     } st[kStages];
     ConvState() = default;
     // every stage, so that any kernel fits and a change between kernels of one delay is always a crossfade in place
-    // (~10 MB); a stage no kernel uses does no work
+    // (~10 MB); a stage no kernel uses only keeps its input spectra (the history for the next kernel)
     explicit ConvState(const Kernel &) {
         const int top = kStages - 1;
         int ring = 1024; while (ring < 4 * kStageB[top]) ring <<= 1;
@@ -114,10 +118,6 @@ public:
             auto &t = s_.st[s];
             if (!t.B) continue;
             Job &j = jobs_[s];
-            if (!j.on && k->st[s].P == 0 && !(kn && kn->st[s].P)) {   // unused: no work; its history restarts when used
-                t.valid = 0;
-                continue;
-            }
             if (j.on && s > 0) {
                 const int due = int(std::min<int64_t>(j.U, ((i + 1 - j.t) * j.U + t.B - 1) / t.B));
                 while (j.u < due) unit(s, j);
@@ -140,6 +140,7 @@ private:
     struct Job {
         bool on = false; int64_t t = 0, a = 0; int u = 0, U = 0, L = 0, Pk = 0, Pp = 0;
         int op = LOAD, arg = 0, sub = 0;
+        bool fwd_only = false;
         const Kernel *k = nullptr, *kp = nullptr;
     };
     void begin(int s, Job &j, int64_t t) {
@@ -150,7 +151,10 @@ private:
         else j.k = k;
         int L = 0; while ((1 << L) < N) ++L;
         j.L = L; j.Pk = j.k->st[s].P; j.Pp = j.kp ? j.kp->st[s].P : 0;
-        j.U = chunks(N, GS) + 2 * L * chunks(B) + (1 + j.Pk + j.Pp) * chunks(B + 1) + chunks(B + 1, GS) + chunks(B);
+        // a stage the kernels do not use still transforms its input (the history a later kernel needs), nothing more
+        j.fwd_only = j.Pk + j.Pp == 0;
+        j.U = j.fwd_only ? chunks(N, GS) + L * chunks(B) + chunks(B + 1)
+                         : chunks(N, GS) + 2 * L * chunks(B) + (1 + j.Pk + j.Pp) * chunks(B + 1) + chunks(B + 1, GS) + chunks(B);
     }
     int count(int s, const Job &j) const {   // units of the job's current op
         const int B = kStageB[s];
@@ -236,7 +240,9 @@ private:
         switch (j.op) {
             case LOAD: j.op = FWD; j.arg = 0; break;
             case FWD: if (++j.arg == j.L) { j.op = SPLIT; j.arg = 0; } break;
-            case SPLIT: j.op = j.Pk + j.Pp ? MAC : COMBINE; j.arg = 0; break;
+            case SPLIT:
+                if (j.fwd_only) { j.op = DONE; j.on = false; break; }
+                j.op = j.Pk + j.Pp ? MAC : COMBINE; j.arg = 0; break;
             case MAC: if (++j.arg == j.Pk + j.Pp) { j.op = COMBINE; j.arg = 0; } break;
             case COMBINE: j.op = INV; j.arg = 0; break;
             case INV: if (++j.arg == j.L) { j.op = WRITE; j.arg = 0; } break;
@@ -591,6 +597,20 @@ inline void control(prodsp *p) {
     if (K) start_conv(p, K, true);   // fed its FIR's history at once: settled by the time the change is due
 }
 
+// subnormal numbers (a decaying tail heading to silence) cost x86 / ARM cores up to 100x: flushed to zero while
+// the stage runs, the caller's mode restored after
+struct NoDenormals {
+#if defined(PRODSP_SSE)
+    unsigned int saved = _mm_getcsr();
+    NoDenormals() { _mm_setcsr(saved | 0x8040); }   // FTZ | DAZ
+    ~NoDenormals() { _mm_setcsr(saved); }
+#elif defined(__aarch64__)
+    uint64_t saved = 0;
+    NoDenormals() { asm volatile("mrs %0, fpcr" : "=r"(saved)); asm volatile("msr fpcr, %0" : : "r"(saved | (uint64_t(1) << 24))); }
+    ~NoDenormals() { asm volatile("msr fpcr, %0" : : "r"(saved)); }
+#endif
+};
+
 inline void ring_read(const prodsp *p, const std::vector<double> &r, int delay, double &l, double &rr) {
     const int i = ((p->w - 1 - delay) % p->cap + p->cap) % p->cap;
     l = r[2 * size_t(i)]; rr = r[2 * size_t(i) + 1];
@@ -770,6 +790,7 @@ void prodsp_reset(prodsp *p) {
 
 void prodsp_process(prodsp *p, double *buf, int frames) {
     if (!p || !buf || frames <= 0) return;
+    NoDenormals ftz;
     if (const Built *b = p->box.take()) {
         const bool fresh = p->clock == 0;
         adopt(p, *b, fresh);
