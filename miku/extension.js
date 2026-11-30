@@ -84,6 +84,17 @@ module.exports = {
     get builderScript() { return path.join(__dirname, 'prodsp-worker.js'); },
     settings() { return settings; },
     takesHostEq() { return settings.on && settings.linearPhase; },
+    // what the stage does now, for MIKU's signal path (null when nothing)
+    summary() {
+      const s = settings;
+      if (!s.on) return null;
+      const parts = [], n = s.bands.filter(b => b.on && (b.gain || b.type === 'LP' || b.type === 'HP')).length;
+      if (n) parts.push(`分聲道 EQ · ${n} 段`);
+      if (s.linearPhase) parts.push('線性相位 EQ');
+      if (s.ir.on && s.ir.path) parts.push('IR · ' + path.basename(s.ir.path));
+      if (s.comp.on) parts.push('多頻段壓縮');
+      return parts.length ? parts.join(' · ') : null;
+    },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   },
 };

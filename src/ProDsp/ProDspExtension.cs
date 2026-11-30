@@ -30,6 +30,21 @@ public sealed class ProDspExtension : IMikuExtension, IDspStageProvider
     public string NativeSettings => JsonSerializer.Serialize(_settings, Json);
     public event Action SettingsChanged;
     public bool TakesHostEq => _ok && _settings.On && _settings.LinearPhase;
+    public string DspSummary
+    {
+        get
+        {
+            var s = _settings;
+            if (!_ok || !s.On) return null;
+            var parts = new List<string>();
+            int n = s.Bands.Count(b => b.On && Native.ChannelOf(b.Ch) >= 0 && (b.Gain != 0 || b.Type is "LP" or "HP"));
+            if (n > 0) parts.Add($"分聲道 EQ · {n} 段");
+            if (s.LinearPhase) parts.Add("線性相位 EQ");
+            if (s.Ir.On && !string.IsNullOrEmpty(s.Ir.Path)) parts.Add("IR · " + Path.GetFileName(s.Ir.Path));
+            if (s.Comp.On) parts.Add("多頻段壓縮");
+            return parts.Count == 0 ? null : string.Join(" · ", parts);
+        }
+    }
     internal ProSettings Current => _settings;
 
     public void Start(IExtensionHost host)

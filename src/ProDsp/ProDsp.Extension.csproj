@@ -14,10 +14,25 @@
     <ProjectReference Include="..\..\..\..\MIKU.Extensibility\MIKU.Extensibility.csproj" Private="false" />
   </ItemGroup>
 
+  <!-- CMake: on PATH, or the one Visual Studio's C++ tools bring (a plain prompt has no PATH to it); CMakeExe overrides -->
+  <Target Name="ProDspFindCMake" Condition="'$(OS)' == 'Windows_NT' And '$(CMakeExe)' == ''">
+    <Exec Command="where cmake" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="_WhereCMake" />
+    </Exec>
+    <PropertyGroup Condition="'$(_WhereCMake)' == '0'"><CMakeExe>cmake</CMakeExe></PropertyGroup>
+    <Exec Condition="'$(_WhereCMake)' != '0' And Exists('$(MSBuildProgramFiles32)\Microsoft Visual Studio\Installer\vswhere.exe')"
+          Command="&quot;$(MSBuildProgramFiles32)\Microsoft Visual Studio\Installer\vswhere.exe&quot; -latest -products * -find Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
+          ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_VsCMake" />
+    </Exec>
+    <PropertyGroup Condition="'$(_WhereCMake)' != '0' And '$(_VsCMake)' != ''"><CMakeExe>&quot;$(_VsCMake)&quot;</CMakeExe></PropertyGroup>
+    <Error Condition="'$(CMakeExe)' == ''" Text="ProDsp: CMake not found. Install CMake, or Visual Studio's C++ CMake tools." />
+  </Target>
+
   <!-- the native engine, with CMake (MSVC or any compiler CMake finds) -->
-  <Target Name="ProDspNative">
-    <Exec Command="cmake -S &quot;$(NativeDir).&quot; -B &quot;$(NativeBuild).&quot; -A x64" Condition="'$(OS)' == 'Windows_NT'" />
-    <Exec Command="cmake --build &quot;$(NativeBuild).&quot; --config Release" Condition="'$(OS)' == 'Windows_NT'" />
+  <Target Name="ProDspNative" DependsOnTargets="ProDspFindCMake">
+    <Exec Command="$(CMakeExe) -S &quot;$(NativeDir).&quot; -B &quot;$(NativeBuild).&quot; -A x64" Condition="'$(OS)' == 'Windows_NT'" />
+    <Exec Command="$(CMakeExe) --build &quot;$(NativeBuild).&quot; --config Release" Condition="'$(OS)' == 'Windows_NT'" />
   </Target>
 
   <Target Name="MikuDeploy" DependsOnTargets="Build;ProDspNative">

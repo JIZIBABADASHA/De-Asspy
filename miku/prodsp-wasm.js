@@ -48,6 +48,43 @@ function kernelKey(rate, settings, hostEq, irId) {
   return lin.length || ir ? JSON.stringify([rate, lin, ir]) : '';
 }
 
+// an impulse response file (.wav: PCM 8 / 16 / 24 / 32-bit, float 32 / 64; RIFF or RF64), read as the native engine
+// reads it (prodsp_math.h readWav), so Web Audio hears the same IR: { samples: Float32Array interleaved (at most two
+// channels), frames, channels, rate } or null when it is not a readable WAV file. The engine resamples it itself.
+function decodeWav(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (b.length < 12 || (b[0] !== 82 && b[0] !== 114) || b[8] !== 87) return null;
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), u16 = o => dv.getUint16(o, true), u32 = o => dv.getUint32(o, true);
+  let pos = 12, fmt = 0, chans = 0, bits = 0, rate = 0;
+  while (pos + 8 <= b.length) {
+    const id = String.fromCharCode(b[pos], b[pos + 1], b[pos + 2], b[pos + 3]), size = u32(pos + 4), body = pos + 8;
+    if (id === 'fmt ' && body + 16 <= b.length) {
+      fmt = u16(body); chans = u16(body + 2); rate = u32(body + 4); bits = u16(body + 14);
+      if (fmt === 0xFFFE && size >= 40 && body + 26 <= b.length) fmt = u16(body + 24);   // WAVE_FORMAT_EXTENSIBLE: the sub-format
+    } else if (id === 'data') {
+      if (!chans || !bits || bits % 8) return null;
+      const avail = Math.min(size === 0xFFFFFFFF ? b.length - body : size, b.length - body);
+      const bps = bits / 8, nc = Math.min(chans, 2);
+      const frames = Math.min(Math.floor(avail / (bps * chans)), 4 * (1 << 18));
+      const out = new Float32Array(frames * nc);
+      for (let f = 0; f < frames; f++)
+        for (let c = 0; c < nc; c++) {
+          const o = body + (f * chans + c) * bps; let v = 0;
+          if (fmt === 3 && bits === 32) v = dv.getFloat32(o, true);
+          else if (fmt === 3 && bits === 64) v = dv.getFloat64(o, true);
+          else if (bits === 16) v = dv.getInt16(o, true) / 32768;
+          else if (bits === 24) v = (((b[o] | (b[o + 1] << 8) | (b[o + 2] << 16)) << 8) >> 8) / 8388608;
+          else if (bits === 32) v = dv.getInt32(o, true) / 2147483648;
+          else if (bits === 8) v = (b[o] - 128) / 128;
+          out[f * nc + c] = Number.isFinite(v) ? v : 0;
+        }
+      return rate > 0 && frames > 0 ? { samples: out, frames, channels: nc, rate } : null;
+    }
+    pos = body + size + (size & 1);
+  }
+  return null;
+}
+
 // a prodsp_config at the start of a block of `need` bytes in wasm memory, grown as needed
 class ConfigBlock {
   constructor(x) { this.x = x; this.ptr = 0; this.bytes = 0; }
@@ -149,13 +186,15 @@ class ProDspWasm {
     this.pend = { id: +id || 1, src: new Uint8Array(blob), ptr: 0, off: 0, error: error || '' };
   }
   get kernelPending() { return !!this.pend; }
+  // why the builder made no kernel, while the settings want one ('' otherwise)
+  get kernelError() { return this.wants ? this.kerr : ''; }
   _apply(kernel) {   // configure with the newest settings and the applied (or a new) builder kernel
     // (settings that turned the kernel off keep it, unused: the same kernel back on needs nothing new)
     const k = kernel || (this.kid ? { id: this.wants ? this.kid : -this.kid, blob: 0, bytes: 0 } : null);
     const { base, errAt } = this.cfg.write(this.last[0], this.last[1], null, k, true);
     const r = this.x.prodsp_configure(this.p, base, errAt, 256);
     this._view();
-    return this.cfg.error(r, errAt) || this.kerr;
+    return this.cfg.error(r, errAt) || this.kernelError;
   }
   _stage() {   // a bounded piece of taking a kernel in, and one of making the convolver's buffers (once)
     const k = this.pend, x = this.x;
@@ -209,6 +248,6 @@ class ProDspBuilder {
   }
 }
 
-const api = { ProDspWasm, ProDspBuilder, kernelKey };
+const api = { ProDspWasm, ProDspBuilder, kernelKey, decodeWav };
 if (typeof module !== 'undefined') module.exports = api;
 else Object.assign(globalThis, api);
