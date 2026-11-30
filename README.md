@@ -11,7 +11,7 @@ native/        共用引擎（C++17）與版本化 C ABI（prodsp.h）：每個�
   prodsp_wasm.cpp  WebAssembly 版（Web Audio）
 src/ProDsp/    Windows 擴充組件（IMikuExtension + IDspStageProvider，P/Invoke 呼叫 prodsp.dll）
 miku/          macOS 擴充模組（extension.js）與 WebAssembly 包裝（prodsp-wasm.js）
-web/           擴充的頁面（manifest.json）
+web/           擴充的頁面（manifest.json，接上 MIKU 的 DSP 面板時加入）
 ```
 
 ## 訊號位置與延遲
