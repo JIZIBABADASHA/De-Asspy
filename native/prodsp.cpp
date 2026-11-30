@@ -43,37 +43,59 @@ private:
     T *current_ = nullptr;
 };
 
-// The convolver's buffers for a kernel layout (made on the control thread; the audio thread swaps them in).
+// a vector that does not zero its doubles when it grows: ConvState zeroes them a piece at a time
+template <class T> struct NoInit : std::allocator<T> {
+    template <class U> struct rebind { using other = NoInit<U>; };
+    NoInit() = default;
+    template <class U> NoInit(const NoInit<U> &) {}
+    template <class U> void construct(U *) noexcept {}
+    template <class U, class... A> void construct(U *p, A &&...a) { ::new (static_cast<void *>(p)) U(std::forward<A>(a)...); }
+};
+using Buf = std::vector<double, NoInit<double>>;
+
+// The convolver's buffers (made on the control thread; the audio thread swaps them in). Every stage, so that any
+// kernel fits and a change between kernels of one delay is always a crossfade in place (~10 MB); a stage no kernel
+// uses only keeps its input spectra (the history for the next kernel). Made once per stage instance.
 struct ConvState {
-    int mask = 0;                                  // ring size - 1 (input and output rings)
-    std::vector<double> inL, inR, outL, outR;
+    int mask = 0;                                  // ring size - 1 (input and output rings); 0 until complete
+    Buf inL, inR, outL, outR;
     struct St {
         int B = 0, cap = 0, head = 0, valid = 0;   // valid: blocks written since the start
-        std::vector<double> xr, xi, yr, yi;        // input spectra, cap blocks of B + 1 bins
-        std::vector<double> wr, wi, vr, vi;        // 2B work arrays (vr / vi: the old kernel during a swap)
-        std::vector<double> acc[8];                // B + 1 bins: X HL, Y HR for the kernel, then for the old one
+        Buf xr, xi, yr, yi;                        // input spectra, cap blocks of B + 1 bins
+        Buf wr, wi, vr, vi;                        // 2B work arrays (vr / vi: the old kernel during a swap)
+        Buf acc[8];                                // B + 1 bins: X HL, Y HR for the kernel, then for the old one
         std::shared_ptr<const FftTables> fft;
     } st[kStages];
-    ConvState() = default;
-    // every stage, so that any kernel fits and a change between kernels of one delay is always a crossfade in place
-    // (~10 MB); a stage no kernel uses only keeps its input spectra (the history for the next kernel)
-    explicit ConvState(const Kernel &) {
-        const int top = kStages - 1;
+    // made in pieces of at most 64 KB of zeros (or one FFT table) per call, so that Web Audio can spread it over its
+    // audio callbacks (the first touch of new memory is what costs); true once complete
+    bool build_step() {
+        constexpr int top = kStages - 1, piece = 8192;
         int ring = 1024; while (ring < 4 * kStageB[top]) ring <<= 1;
-        mask = ring - 1;
-        for (auto *v : {&inL, &inR, &outL, &outR}) v->assign(size_t(ring), 0.0);
-        for (int s = 0; s <= top; ++s) {
+        Buf *v = nullptr; size_t len = 0; int s = -1;
+        int i = item_;
+        if (i < 4) { Buf *r[4] = {&inL, &inR, &outL, &outR}; v = r[i]; len = size_t(ring); }
+        else {
+            s = (i - 4) / 17; const int part = (i - 4) % 17;
+            if (s > top) { mask = ring - 1; return true; }
             auto &t = st[s]; const int B = kStageB[s]; t.B = B; t.cap = kStageMaxP[s];
-            for (auto *v : {&t.xr, &t.xi, &t.yr, &t.yi}) v->assign(size_t(t.cap) * (B + 1), 0.0);
-            for (auto *v : {&t.wr, &t.wi, &t.vr, &t.vi}) v->assign(2 * size_t(B), 0.0);
-            for (auto &v : t.acc) v.assign(size_t(B) + 1, 0.0);
-            t.fft = FftTables::get(2 * B);
+            Buf *x[16] = {&t.xr, &t.xi, &t.yr, &t.yi, &t.wr, &t.wi, &t.vr, &t.vi};
+            for (int a = 0; a < 8; ++a) x[8 + a] = &t.acc[a];
+            if (part == 16) { t.fft = FftTables::get(2 * B); ++item_; return false; }
+            v = x[part]; len = part < 4 ? size_t(t.cap) * (B + 1) : part < 8 ? 2 * size_t(B) : size_t(B) + 1;
         }
+        if (v->size() != len) { v->resize(len); done_ = 0; }
+        const size_t e = std::min(len, done_ + piece);
+        std::fill(v->begin() + std::ptrdiff_t(done_), v->begin() + std::ptrdiff_t(e), 0.0);
+        done_ = e;
+        if (done_ == len) { ++item_; done_ = 0; }
+        return false;
     }
     bool fits(const Kernel &k) const {
         for (int s = 0; s < kStages; ++s) if (k.st[s].P > st[s].cap) return false;
         return mask + 1 >= 4 * kStageB[k.top()];
     }
+private:
+    int item_ = 0; size_t done_ = 0;
 };
 
 // Non-uniformly partitioned overlap-save convolution, both channels in one complex transform; the wet signal only.
@@ -249,7 +271,7 @@ private:
             default: j.op = DONE; j.on = false; break;
         }
     }
-    static void combine(ConvState::St &t, int a0, std::vector<double> &orr, std::vector<double> &oi, const std::vector<int> &rev, int x0, int x1) {
+    static void combine(ConvState::St &t, int a0, Buf &orr, Buf &oi, const std::vector<int> &rev, int x0, int x1) {
         const int B = t.B, N = 2 * B;
         const double *aLr = t.acc[a0].data(), *aLi = t.acc[a0 + 1].data(), *aRr = t.acc[a0 + 2].data(), *aRi = t.acc[a0 + 3].data();
         for (int x = x0; x < x1; ++x) {
@@ -346,9 +368,8 @@ void design(const prodsp_band &b, double rate, double *o) {
     o[0] = b0 / a0; o[1] = b1 / a0; o[2] = b2 / a0; o[3] = a1 / a0; o[4] = a2 / a0;
 }
 
-// complex response of a section at f
-void response(const double *c, double f, double rate, double &re, double &im) {
-    const double w = 2 * M_PI * f / rate, c1 = std::cos(w), s1 = std::sin(w), c2 = std::cos(2 * w), s2 = std::sin(2 * w);
+// complex response of a section at the frequency whose e^-iw, e^-2iw are (c1, -s1), (c2, -s2)
+void response(const double *c, double c1, double s1, double c2, double s2, double &re, double &im) {
     const double nr = c[0] + c[1] * c1 + c[2] * c2, ni = -(c[1] * s1 + c[2] * s2), dr = 1 + c[3] * c1 + c[4] * c2, di = -(c[3] * s1 + c[4] * s2);
     const double d = dr * dr + di * di;
     re = (nr * dr + ni * di) / d; im = (ni * dr - nr * di) / d;
@@ -436,6 +457,76 @@ namespace {
 constexpr int kOffsetRoom = 256;   // an IR resampled up to 8x (8 kHz -> 48 kHz, 24 kHz -> 192 kHz)
 constexpr int kFloor = B0 + kOffsetRoom;
 int target_delay(const Kernel *k) { return k ? std::max(k->latency, kFloor + k->fir_half) : kFloor; }
+
+// what a kernel is made of, as a key: a kernel is rebuilt only when it changes
+std::string kernel_key(double rate, const prodsp_config &cfg) {
+    if (cfg.kernel_id != 0) { char b[64]; std::snprintf(b, sizeof b, "%.17g|k|%.17g", rate, std::fabs(cfg.kernel_id)); return b; }   // a builder's
+    const bool mem = cfg.ir_samples && cfg.ir_frames > 0 && cfg.ir_channels > 0 && cfg.ir_rate > 0;
+#ifdef PRODSP_NO_FILES
+    const bool conv = mem;
+#else
+    const bool conv = mem || (cfg.ir_path && *cfg.ir_path);
+#endif
+    if (cfg.n_linear <= 0 && !conv) return std::string();
+    std::string key = std::to_string(rate);
+    char buf[160];
+    for (int i = 0; i < cfg.n_linear && cfg.linear; ++i) {
+        const prodsp_band &x = cfg.linear[i];
+        std::snprintf(buf, sizeof buf, "|%d,%.17g,%.17g,%.17g", x.type, x.freq, x.gain_db, x.q);
+        key += buf;
+    }
+    if (mem) key += ir_mem_key(cfg);
+#ifndef PRODSP_NO_FILES
+    else if (conv) {
+        long long size = 0, mtime = 0;
+        const bool ok = file_info(cfg.ir_path, size, mtime);
+        key += std::string("|ir|") + cfg.ir_path + "|" + (ok ? std::to_string(mtime) + "," + std::to_string(size) : "-");
+    }
+#endif
+    return key;
+}
+
+// the kernel: the linear-phase bands and / or the impulse response (null: none, or the IR did not load: error).
+// Tens of ms natively, ~1 s in WebAssembly for a long IR with the linear-phase EQ: never on an audio thread.
+std::shared_ptr<Kernel> build_kernel(double rate, const prodsp_config &cfg, std::string &error) {
+    const bool mem = cfg.ir_samples && cfg.ir_frames > 0 && cfg.ir_channels > 0 && cfg.ir_rate > 0;
+    std::vector<double> fir, irl, irr;
+    if (cfg.n_linear > 0 && cfg.linear) {
+        std::vector<prodsp_band> bands(cfg.linear, cfg.linear + cfg.n_linear);
+        fir = linearPhase([&](double f) { double m = 1; for (const auto &x : bands) m *= analogMagnitude(type_name(x.type), x.freq, x.gain_db, x.q, f); return m; },
+                          rate, linearPhaseTaps(rate));
+    }
+    int offset = 0;
+    if (mem) {
+        const int nc = std::min(cfg.ir_channels, 2);
+        const size_t frames = std::min<size_t>(size_t(cfg.ir_frames), 4 * size_t(MaxTaps));
+        auto ch = std::vector<std::vector<double>>(size_t(nc), std::vector<double>(frames));
+        for (size_t f = 0; f < frames; ++f)
+            for (int c2 = 0; c2 < nc; ++c2) { const double v = cfg.ir_samples[f * size_t(cfg.ir_channels) + size_t(c2)]; ch[size_t(c2)][f] = std::isfinite(v) ? v : 0; }
+        prepare_ir(ch, cfg.ir_rate, rate, irl, irr, offset);
+    }
+#ifndef PRODSP_NO_FILES
+    else if (cfg.ir_path && *cfg.ir_path) load_ir(cfg.ir_path, rate, irl, irr, offset, error);
+#endif
+    if (fir.empty() && irl.empty()) return nullptr;
+    auto kl = irl.empty() ? fir : fir.empty() ? irl : convolve(fir, irl, MaxTaps);
+    auto kr = irr.empty() ? fir : fir.empty() ? irr : convolve(fir, irr, MaxTaps);
+    // the delay inside the kernel: half the FIR, and the resampler's offset (an identity IR at another rate).
+    // Padded with zeros up to the room the fixed delay keeps for that offset, so every kernel of a kind
+    // (with or without the linear-phase EQ) has one delay: a change between them crossfades in place.
+    const int half = fir.empty() ? 0 : int(fir.size() / 2);
+    const int off = irl.empty() ? 0 : offset, pad = std::max(0, kOffsetRoom - off);
+    if (pad) { kl.insert(kl.begin(), size_t(pad), 0.0); kr.insert(kr.begin(), size_t(pad), 0.0); }
+    if (kl.size() > size_t(MaxTaps + pad)) kl.resize(size_t(MaxTaps + pad));
+    if (kr.size() > size_t(MaxTaps + pad)) kr.resize(size_t(MaxTaps + pad));
+    auto k = Kernel::fromTaps(kl, kr, half + off + pad, half);
+    k->need = fir.empty() ? 0 : energyNeed(fir) + pad;   // what a muted start primes: the FIR (an IR's tail builds up)
+    k->rate = rate;
+    k->peak_db = std::max(peakDb(kl), peakDb(kr));
+    k->has_ir = !irl.empty();
+    k->write_head();
+    return k;
+}
 }  // namespace
 
 struct prodsp {
@@ -448,9 +539,8 @@ struct prodsp {
     // control side
     std::string kernel_key;
     std::shared_ptr<const Kernel> kernel;
-    std::shared_ptr<ConvState> spare;
-    double kernel_peak = 0.0;
-    bool kernel_ir = false;          // the kernel holds the IR (it loaded)
+    std::shared_ptr<ConvState> spare;   // made once (the audio thread owns it once posted)
+    bool spare_ready = false;
     std::string kernel_error;        // why the IR did not load, for the same key next time
     struct Kept { std::shared_ptr<const Kernel> k; uint64_t seq; };
     std::vector<Kept> kept;
@@ -584,7 +674,7 @@ inline void control(prodsp *p) {
         if (p->clock >= p->due - p->fade5) p->mute = 1;
         return;
     }
-    if (c.k && (c.k == K || c.kn == K)) {
+    if (c.k && K && (c.k == K || c.kn == K)) {
         if (c.ready() && p->conv_lag == 0 && p->clock >= p->due && p->wet < 1) p->wet = std::min(1.0, p->wet + step);
         return;
     }
@@ -659,80 +749,35 @@ int prodsp_configure(prodsp *p, const prodsp_config *c, char *err, int err_len) 
         const int g = std::clamp(x.ch, 0, 3);
         if (b->n[g] < kMaxBands) design(x, rate, b->sec[g][b->n[g]++].c);
     }
-    // the kernel: the linear-phase bands and / or the impulse response. The last one is kept while only other
-    // settings change (building one takes tens of ms); the IR's gain is a gain on the wet signal, not in it.
-    const bool mem = cfg.ir_samples && cfg.ir_frames > 0 && cfg.ir_channels > 0 && cfg.ir_rate > 0;
-#ifdef PRODSP_NO_FILES
-    const bool conv = mem;
-#else
-    const bool conv = mem || (cfg.ir_path && *cfg.ir_path);
-#endif
+    // the kernel: the last one is kept while only other settings change; the IR's gain is a gain on the wet signal,
+    // not in it. A builder's kernel (Web Audio) comes as a block, taken over here.
+    std::unique_ptr<double[], Kernel::Free> blob(const_cast<double *>(cfg.kernel_blob));   // ours from here on, used or not
     const double ir_gain = clean(cfg.ir_gain_db, -24.0, 12.0, 0.0);
-    std::string key;
-    if (cfg.n_linear > 0 || conv) {
-        key = std::to_string(rate);
-        char buf[160];
-        for (int i = 0; i < cfg.n_linear && cfg.linear; ++i) {
-            const prodsp_band &x = cfg.linear[i];
-            std::snprintf(buf, sizeof buf, "|%d,%.17g,%.17g,%.17g", x.type, x.freq, x.gain_db, x.q);
-            key += buf;
-        }
-        if (mem) key += ir_mem_key(cfg);
-#ifndef PRODSP_NO_FILES
-        else if (conv) {
-            long long size = 0, mtime = 0;
-            const bool ok = file_info(cfg.ir_path, size, mtime);
-            key += std::string("|ir|") + cfg.ir_path + "|" + (ok ? std::to_string(mtime) + "," + std::to_string(size) : "-");
-        }
-#endif
-    }
+    const std::string key = kernel_key(rate, cfg);
     bool have_ir;
     if (key != p->kernel_key) {
-        p->kernel_key = key; p->kernel.reset(); p->spare.reset(); p->kernel_peak = 0.0; p->kernel_ir = false; p->kernel_error.clear();
+        p->kernel_key = key; p->kernel.reset(); p->kernel_error.clear();
         if (!key.empty()) {
-            std::vector<double> fir, irl, irr;
-            if (cfg.n_linear > 0) {
-                std::vector<prodsp_band> bands(cfg.linear, cfg.linear + cfg.n_linear);
-                fir = linearPhase([&](double f) { double m = 1; for (const auto &x : bands) m *= analogMagnitude(type_name(x.type), x.freq, x.gain_db, x.q, f); return m; },
-                                  rate, linearPhaseTaps(rate));
-            }
-            int offset = 0;
-            if (mem) {
-                const int nc = std::min(cfg.ir_channels, 2);
-                const size_t frames = std::min<size_t>(size_t(cfg.ir_frames), 4 * size_t(MaxTaps));
-                auto ch = std::vector<std::vector<double>>(size_t(nc), std::vector<double>(frames));
-                for (size_t f = 0; f < frames; ++f)
-                    for (int c2 = 0; c2 < nc; ++c2) { const double v = cfg.ir_samples[f * size_t(cfg.ir_channels) + size_t(c2)]; ch[size_t(c2)][f] = std::isfinite(v) ? v : 0; }
-                prepare_ir(ch, cfg.ir_rate, rate, irl, irr, offset);
-            }
-#ifndef PRODSP_NO_FILES
-            else if (conv) load_ir(cfg.ir_path, rate, irl, irr, offset, error);
-#endif
-            if (!fir.empty() || !irl.empty()) {
-                auto kl = irl.empty() ? fir : fir.empty() ? irl : convolve(fir, irl, MaxTaps);
-                auto kr = irr.empty() ? fir : fir.empty() ? irr : convolve(fir, irr, MaxTaps);
-                // the delay inside the kernel: half the FIR, and the resampler's offset (an identity IR at another rate).
-                // Padded with zeros up to the room the fixed delay keeps for that offset, so every kernel of a kind
-                // (with or without the linear-phase EQ) has one delay: a change between them crossfades in place.
-                const int half = fir.empty() ? 0 : int(fir.size() / 2);
-                const int off = irl.empty() ? 0 : offset, pad = std::max(0, kOffsetRoom - off);
-                if (pad) { kl.insert(kl.begin(), size_t(pad), 0.0); kr.insert(kr.begin(), size_t(pad), 0.0); }
-                if (kl.size() > size_t(MaxTaps + pad)) kl.resize(size_t(MaxTaps + pad));
-                if (kr.size() > size_t(MaxTaps + pad)) kr.resize(size_t(MaxTaps + pad));
-                auto k = Kernel::fromTaps(kl, kr, half + off + pad, half);
-                k->need = fir.empty() ? 0 : energyNeed(fir) + pad;   // what a muted start primes: the FIR (an IR's tail builds up)
-                if (target_delay(k.get()) + 2 < p->cap) {
-                    p->kernel = k;
-                    p->spare = std::make_shared<ConvState>(*k);
-                    p->kernel_peak = std::max(peakDb(kl), peakDb(kr));
-                    p->kernel_ir = !irl.empty();
-                } else error = "impulse response delay too long";
+            std::shared_ptr<Kernel> k;
+            if (cfg.kernel_id != 0) {
+                k = Kernel::adopt(blob.release(), size_t(std::max(0, cfg.kernel_bytes)), rate);
+                if (!k) error = "kernel not handed over";
+            } else k = build_kernel(rate, cfg, error);
+            if (k && target_delay(k.get()) + 2 >= p->cap) { k.reset(); error = "impulse response delay too long"; }
+            if (k) {
+                // the convolver's buffers, once per stage (Web Audio has made them in steps already: prodsp_prepare)
+                if (!p->spare) p->spare = std::make_shared<ConvState>();
+                if (!p->spare_ready) { while (!p->spare->build_step()) {} p->spare_ready = true; }
+                p->kernel = k;
             }
         }
         p->kernel_error = error;
     } else error = p->kernel_error;
-    have_ir = p->kernel && p->kernel_ir;
-    b->kernel = p->kernel;
+    // a builder's kernel kept but not used (its id negative: the settings turned it off; the same id turns it back on)
+    const std::shared_ptr<const Kernel> use = cfg.kernel_id < 0 ? nullptr : p->kernel;
+    if (!use && cfg.kernel_id < 0) error.clear();
+    have_ir = use && use->has_ir;
+    b->kernel = use;
     b->spare = p->spare;
     b->wet_gain = have_ir ? std::pow(10, ir_gain / 20) : 1.0;
     if (cfg.comp) {
@@ -750,9 +795,10 @@ int prodsp_configure(prodsp *p, const prodsp_config *c, char *err, int err_len) 
         const double f = 10 * std::pow(2200, i / 480.0);
         if (f >= rate * 0.49) break;
         double H[4][2];
+        const double w = 2 * M_PI * f / rate, c1 = std::cos(w), s1 = std::sin(w), c2 = 2 * c1 * c1 - 1, s2 = 2 * s1 * c1;
         for (int g = 0; g < 4; ++g) {
             double re = 1, im = 0;
-            for (int k = 0; k < b->n[g]; ++k) { double sr, si; response(b->sec[g][k].c, f, rate, sr, si); const double t = re * sr - im * si; im = re * si + im * sr; re = t; }
+            for (int k = 0; k < b->n[g]; ++k) { double sr, si; response(b->sec[g][k].c, c1, s1, c2, s2, sr, si); const double t = re * sr - im * si; im = re * si + im * sr; re = t; }
             H[g][0] = re; H[g][1] = im;
         }
         // L' = HL a (HM + HS)/2 + HR b (HM - HS)/2, R' = HL a (HM - HS)/2 + HR b (HM + HS)/2
@@ -761,7 +807,7 @@ int prodsp_configure(prodsp *p, const prodsp_config *c, char *err, int err_len) 
         const double row = std::max(hl * ap + hr * am, hl * am + hr * ap);
         boost = std::max(boost, 20 * std::log10(row));
     }
-    if (p->kernel) boost += std::max(0.0, p->kernel_peak + (have_ir ? ir_gain : 0.0));
+    if (use) boost += std::max(0.0, use->peak_db + (have_ir ? ir_gain : 0.0));
     if (b->comp) boost += std::max({0.0, b->comp_params.makeup[0], b->comp_params.makeup[1], b->comp_params.makeup[2]});
     if (cfg.auto_preamp && boost > 0) b->pre = std::pow(10, -(boost + 0.1) / 20);
     p->max_gain.store(cfg.auto_preamp ? 0.0 : boost, std::memory_order_relaxed);
@@ -771,6 +817,29 @@ int prodsp_configure(prodsp *p, const prodsp_config *c, char *err, int err_len) 
     p->box.post(std::move(b));
     if (!error.empty()) { if (err && err_len > 0) std::snprintf(err, size_t(err_len), "%s", error.c_str()); return -1; }
     return 0;
+}
+
+double *prodsp_kernel_build(double rate, const prodsp_config *c, int *bytes, char *err, int err_len) {
+    if (bytes) *bytes = 0;
+    if (!(rate > 0) || !c || c->size < int(sizeof(int) * 2)) return nullptr;
+    prodsp_config cfg{};
+    std::memcpy(&cfg, c, std::min<size_t>(sizeof cfg, size_t(c->size)));
+    cfg.kernel_id = 0; cfg.kernel_blob = nullptr;
+    std::string error;
+    auto k = build_kernel(rate, cfg, error);
+    if (!error.empty() && err && err_len > 0) std::snprintf(err, size_t(err_len), "%s", error.c_str());
+    if (!k) return nullptr;
+    if (bytes) *bytes = int(k->mem_n * sizeof(double));
+    return k->mem.release();
+}
+
+void prodsp_kernel_free(double *blob) { std::free(blob); }
+
+int prodsp_prepare(prodsp *p) {
+    if (!p || p->spare_ready) return 0;
+    if (!p->spare) p->spare = std::make_shared<ConvState>();
+    if (p->spare->build_step()) { p->spare_ready = true; return 0; }
+    return 1;
 }
 
 void prodsp_bypass(prodsp *p, int on) { if (p) p->bypass.store(on != 0, std::memory_order_relaxed); }

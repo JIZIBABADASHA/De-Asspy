@@ -79,6 +79,9 @@ module.exports = {
     name: 'MIKU 專業 DSP',
     get library() { return path.join(__dirname, 'libprodsp.dylib'); },
     get wasm() { const p = path.join(__dirname, 'prodsp.wasm'); return fs.existsSync(p) ? p : null; },
+    // Web Audio: prodsp-wasm.js runs in the worklet, prodsp-worker.js builds its kernels (see prodsp-wasm.js)
+    get wasmScript() { return path.join(__dirname, 'prodsp-wasm.js'); },
+    get builderScript() { return path.join(__dirname, 'prodsp-worker.js'); },
     settings() { return settings; },
     takesHostEq() { return settings.on && settings.linearPhase; },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },

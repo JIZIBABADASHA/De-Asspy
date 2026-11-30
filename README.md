@@ -8,9 +8,10 @@ a three-band compressor. It sits in the MIKU repository at `Extensions/De-Asspy/
 ```
 native/        the shared engine (C++17) behind a versioned C ABI (prodsp.h): every playback core runs the same code
   CMakeLists.txt   prodsp.dll / libprodsp.dylib
-  prodsp_wasm.cpp  the WebAssembly build (Web Audio)
+  prodsp_wasm.cpp  the WebAssembly build (Web Audio); build-wasm.sh makes it
 src/ProDsp/    the Windows extension assembly (IMikuExtension + IDspStageProvider, P/Invoke into prodsp.dll)
-miku/          the macOS module (extension.js) and the WebAssembly wrapper (prodsp-wasm.js)
+miku/          the macOS module (extension.js), the WebAssembly wrapper (prodsp-wasm.js) and its kernel worker
+               (prodsp-worker.js)
 web/           the extension's page (manifest.json; added with MIKU's DSP panel hooks)
 ```
 
@@ -25,4 +26,12 @@ growth, and playback resumes where it stopped. The delay only shrinks at a seek 
 
 - Windows: `dotnet msbuild -t:MikuDeploy` (MIKU runs it), with CMake and MSVC
 - macOS: `cmake -S native -B build -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" && cmake --build build`
-- WebAssembly: `clang++ --target=wasm32-wasi -O2 -std=c++17 -fno-exceptions -mexec-model=reactor native/prodsp.cpp native/prodsp_wasm.cpp -o miku/prodsp.wasm`, plus `-Wl,--export=prodsp_<name>` for each function
+- WebAssembly: `native/build-wasm.sh` (clang with the wasm32-wasi target) makes `miku/prodsp.wasm`
+
+## Web Audio
+
+An AudioWorklet runs `miku/prodsp-wasm.js` (`ProDspWasm`). Building a kernel (the linear-phase EQ, a long impulse
+response) takes about a second in WebAssembly, so it never happens in the worklet: `miku/prodsp-worker.js` builds it
+in a worker (`ProDspBuilder`), and the worklet takes the result in over the following audio callbacks, 64 KB at a
+time, then switches to it the same way as the native cores. Measured at 192 kHz / 128 frames with a 262,144-tap IR,
+the linear-phase EQ and 10 bands: no audio callback above 0.39 ms (the budget is 0.667 ms).

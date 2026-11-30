@@ -10,6 +10,8 @@
  * Threads:
  *   prodsp_create / destroy / configure / bypass: one control thread. configure() reads files and designs
  *     everything there, buffers included, and hands it over without blocking the audio thread.
+ *   Web Audio runs both on the worklet's thread: there configure() takes a kernel built in a worker
+ *     (prodsp_kernel_build, prodsp_config.kernel_blob) and is short; prodsp_prepare spreads the buffers' making.
  *   prodsp_process / reset: the audio thread. Never allocates, locks or frees. A reset clears ~4 MB at 192 kHz (0.1-0.2 ms).
  *   prodsp_latency / max_gain_db / active: any thread.
  *
@@ -74,6 +76,13 @@ typedef struct prodsp_config {
     const float *ir_samples;        /* interleaved */
     int ir_frames, ir_channels;
     double ir_rate;
+    /* added in the same ABI: a kernel made by prodsp_kernel_build (in a Web Audio worker), used when kernel_id > 0
+     * instead of linear / ir_*: kernel_id names it (the same id again keeps it; minus the id keeps it unused, for
+     * settings that turned it off); kernel_blob hands it over once (configure owns it from then on and frees it, used
+     * or not; null when the id is the kept one) */
+    const double *kernel_blob;
+    int kernel_bytes;
+    double kernel_id;
 } prodsp_config;
 
 typedef struct prodsp prodsp;
@@ -84,6 +93,16 @@ PRODSP_API prodsp *prodsp_create(double rate, int max_frames);
 PRODSP_API void prodsp_destroy(prodsp *p);
 /* 0 on success; otherwise -1 and a reason in err (the IR could not be read: the rest still applies) */
 PRODSP_API int prodsp_configure(prodsp *p, const prodsp_config *c, char *err, int err_len);
+/* Web Audio: the expensive part of configure() (the linear-phase design, the IR's resampling and transforms,
+ * ~1 s in WebAssembly) in another instance, in a worker: returns the kernel for the bands in c->linear and the IR in
+ * c->ir_* at the stream's rate as one block of *bytes (null: no kernel needed, or the IR did not load: err), for
+ * prodsp_config.kernel_blob. Any thread; no prodsp needed. Free a block not handed over with prodsp_kernel_free. */
+PRODSP_API double *prodsp_kernel_build(double rate, const prodsp_config *c, int *bytes, char *err, int err_len);
+PRODSP_API void prodsp_kernel_free(double *blob);
+/* Web Audio: makes one piece (at most ~2 MB) of the convolver's buffers, which the first kernel needs; 1 while there is
+ * more. On the control thread, before the first configure() with a kernel, so that configure() stays short there
+ * (otherwise configure() makes them at once). */
+PRODSP_API int prodsp_prepare(prodsp *p);
 /* on: hold-to-compare: the aligned dry signal only (the delay stays, so nothing jumps) */
 PRODSP_API void prodsp_bypass(prodsp *p, int on);
 /* the level the host applied before this stage (its volume): the compressor's detector divides it out */

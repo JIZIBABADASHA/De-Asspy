@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <map>
@@ -30,9 +31,18 @@ struct Guard { Mutex &m; explicit Guard(Mutex &x) : m(x) { m.lock(); } ~Guard() 
 struct FftTables {
     int n = 0; std::vector<double> cs, sn; std::vector<int> rev;
     explicit FftTables(int size) : n(size), cs(size / 2), sn(size / 2), rev(size) {
-        for (int i = 0; i < n / 2; ++i) { cs[i] = std::cos(2 * M_PI * i / n); sn[i] = std::sin(2 * M_PI * i / n); }
+        // one octant by cos / sin, the rest by symmetry (exact; a quarter of the work: Web Audio makes these in an
+        // audio callback)
+        const int q = n / 4, o = n / 8;
+        if (n < 8) for (int i = 0; i < n / 2; ++i) { cs[i] = std::cos(2 * M_PI * i / n); sn[i] = std::sin(2 * M_PI * i / n); }
+        else {
+            for (int i = 0; i <= o; ++i) { cs[i] = std::cos(2 * M_PI * i / n); sn[i] = std::sin(2 * M_PI * i / n); }
+            for (int i = o + 1; i < q; ++i) { cs[i] = sn[q - i]; sn[i] = cs[q - i]; }
+            for (int i = q; i < n / 2; ++i) { cs[i] = -sn[i - q]; sn[i] = cs[i - q]; }
+        }
         int bits = 0; while ((1 << bits) < n) ++bits;
-        for (int i = 0; i < n; ++i) { int r = 0; for (int b = 0; b < bits; ++b) r |= ((i >> b) & 1) << (bits - 1 - b); rev[i] = r; }
+        rev[0] = 0;
+        for (int i = 1; i < n; ++i) rev[i] = (rev[i >> 1] >> 1) | ((i & 1) << (bits - 1));
     }
     // forward (inverse = false: e^-i) or inverse (e^+i, not scaled)
     void transform(double *re, double *im, bool inverse) const {
@@ -89,12 +99,54 @@ constexpr int kStageMaxP[kStages] = {16, 14, 15};
 constexpr int B0 = kStageB[0];
 
 // A stereo FIR (L -> L, R -> R) ready for the convolver: per stage P partitions, each a 2B-point half spectrum.
+// It lives in one block of doubles: a header, then each stage's spectra. Web Audio builds it in a worker and hands
+// the block to the audio worklet as is (prodsp_kernel_build, prodsp_config.kernel_blob).
 struct Kernel {
+    static constexpr int kHead = 16;                 // doubles before the spectra
+    static constexpr double kMagic = 1347571780.0;   // "PROD" + the block's version
     int len = 0, latency = 0;
     int need = 0;          // taps that hold all but 1e-6 of the energy (a fresh start is settled after B0 + need)
     int fir_half = 0;      // the linear-phase EQ's delay inside the kernel
-    struct Stage { int P = 0; std::vector<double> hLr, hLi, hRr, hRi; } st[kStages];   // [p * (B + 1) + k]
+    double rate = 0, peak_db = 0;   // the stream's rate it was made for; its largest gain
+    bool has_ir = false;            // it holds an impulse response (not only the linear-phase EQ)
+    struct Stage { int P = 0; double *hLr = nullptr, *hLi = nullptr, *hRr = nullptr, *hRi = nullptr; } st[kStages];   // [p * (B + 1) + k]
+    struct Free { void operator()(double *m) const { std::free(m); } };
+    std::unique_ptr<double[], Free> mem;
+    size_t mem_n = 0;      // doubles in mem
     int top() const { int t = 0; for (int s = 0; s < kStages; ++s) if (st[s].P) t = s; return t; }
+    static size_t size_for(const int *P) { size_t n = kHead; for (int s = 0; s < kStages; ++s) n += 4 * size_t(P[s]) * (kStageB[s] + 1); return n; }
+    void bind() {   // the stages' spectra inside mem
+        double *at = mem.get() + kHead;
+        for (int s = 0; s < kStages; ++s) {
+            const size_t sz = size_t(st[s].P) * (kStageB[s] + 1);
+            st[s].hLr = at; st[s].hLi = at + sz; st[s].hRr = at + 2 * sz; st[s].hRi = at + 3 * sz; at += 4 * sz;
+        }
+    }
+    void write_head() {
+        double *h = mem.get(); std::fill(h, h + kHead, 0.0);
+        h[0] = kMagic; h[1] = double(mem_n); h[2] = len; h[3] = latency; h[4] = need; h[5] = fir_half; h[6] = rate; h[7] = peak_db; h[8] = has_ir;
+        for (int s = 0; s < kStages; ++s) h[9 + s] = st[s].P;
+    }
+    // a block made by fromTaps (here or in another instance): checked, then owned (freed on failure too)
+    static std::shared_ptr<Kernel> adopt(double *m, size_t bytes, double rate) {
+        std::unique_ptr<double[], Free> own(m);
+        if (!m || bytes < kHead * sizeof(double) || bytes % sizeof(double)) return nullptr;
+        const double *h = m;
+        int P[kStages];
+        for (int s = 0; s < kStages; ++s) {
+            if (!(h[9 + s] >= 0 && h[9 + s] <= kStageMaxP[s]) || h[9 + s] != std::floor(h[9 + s])) return nullptr;
+            P[s] = int(h[9 + s]);
+        }
+        const size_t n = size_for(P);
+        if (h[0] != kMagic || h[1] != double(n) || bytes != n * sizeof(double) || h[6] != rate) return nullptr;
+        if (!(h[2] >= 0 && h[2] <= kStageT[kStages]) || !(h[3] >= B0 && h[3] < 4 * double(MaxTaps)) || !(h[4] >= 0 && h[4] <= h[2] + B0) ||
+            !(h[5] >= 0 && h[5] < h[3]) || !std::isfinite(h[7])) return nullptr;
+        auto k = std::make_shared<Kernel>();
+        k->len = int(h[2]); k->latency = int(h[3]); k->need = int(h[4]); k->fir_half = int(h[5]); k->rate = rate; k->peak_db = h[7]; k->has_ir = h[8] != 0;
+        for (int s = 0; s < kStages; ++s) k->st[s].P = P[s];
+        k->mem = std::move(own); k->mem_n = n; k->bind();
+        return k;
+    }
     static std::shared_ptr<Kernel> fromTaps(const std::vector<double> &l, const std::vector<double> &r, int extraLatency, int firHalf) {
         auto k = std::make_shared<Kernel>();
         k->len = int(std::min<size_t>(std::max(l.size(), r.size()), size_t(kStageT[kStages]))); k->latency = B0 + extraLatency; k->fir_half = firHalf;
@@ -105,27 +157,34 @@ struct Kernel {
             tail += (t < int(l.size()) ? l[t] * l[t] : 0) + (t < int(r.size()) ? r[t] * r[t] : 0);
             if (tail > 1e-6 * total) { k->need = t + 1; break; }
         }
+        int P[kStages] = {};
         for (int s = 0; s < kStages; ++s) {
             const int B = kStageB[s], T = kStageT[s], end = std::min(k->len, kStageT[s + 1]);
-            if (end <= T) break;
-            const int N = 2 * B, P = (end - T + B - 1) / B;
-            auto &st = k->st[s]; st.P = P;
-            const size_t sz = size_t(P) * (B + 1);
-            st.hLr.assign(sz, 0); st.hLi.assign(sz, 0); st.hRr.assign(sz, 0); st.hRi.assign(sz, 0);
+            if (end > T) P[s] = (end - T + B - 1) / B;
+            k->st[s].P = P[s];
+        }
+        k->mem_n = size_for(P);
+        double *m = static_cast<double *>(std::malloc(k->mem_n * sizeof(double)));
+        if (!m) std::abort();
+        k->mem.reset(m); k->bind();
+        for (int s = 0; s < kStages; ++s) {
+            const int B = kStageB[s], T = kStageT[s], N = 2 * B, P1 = B + 1;
+            auto &st = k->st[s];
+            if (!st.P) continue;
             auto fft = FftTables::get(N);
             std::vector<double> re(N), im(N);
-            for (int p = 0; p < P; ++p) {
+            for (int p = 0; p < st.P; ++p) {
                 std::fill(re.begin(), re.end(), 0.0); std::fill(im.begin(), im.end(), 0.0);
                 for (int i = 0; i < B; ++i) { const size_t t = size_t(T) + size_t(p) * B + i; re[i] = t < l.size() ? l[t] : 0; im[i] = t < r.size() ? r[t] : 0; }
                 fft->transform(re.data(), im.data(), false);
                 for (int i = 0; i <= B; ++i) {
-                    const int j = (N - i) & (N - 1); const size_t o = size_t(p) * (B + 1) + i;
+                    const int j = (N - i) & (N - 1); const size_t o = size_t(p) * P1 + i;
                     st.hLr[o] = (re[i] + re[j]) * 0.5; st.hLi[o] = (im[i] - im[j]) * 0.5;
                     st.hRr[o] = (im[i] + im[j]) * 0.5; st.hRi[o] = (re[j] - re[i]) * 0.5;
                 }
             }
         }
-        return k;
+        return k;   // (the caller sets rate, peak_db, has_ir, need, then write_head)
     }
 };
 
