@@ -84,8 +84,8 @@ inline int energyNeed(const std::vector<double> &h) {
 // (nothing has to finish inside one audio callback). The convolver's own delay is B_0.
 constexpr int kStages = 3;
 constexpr int kStageB[kStages] = {256, 2048, 16384};
-constexpr int kStageT[kStages + 1] = {0, 4096, 32768, MaxTaps};
-constexpr int kStageMaxP[kStages] = {16, 14, 14};
+constexpr int kStageT[kStages + 1] = {0, 4096, 32768, MaxTaps + 16384};   // (a full-length IR plus its padding)
+constexpr int kStageMaxP[kStages] = {16, 14, 15};
 constexpr int B0 = kStageB[0];
 
 // A stereo FIR (L -> L, R -> R) ready for the convolver: per stage P partitions, each a 2B-point half spectrum.
@@ -97,7 +97,7 @@ struct Kernel {
     int top() const { int t = 0; for (int s = 0; s < kStages; ++s) if (st[s].P) t = s; return t; }
     static std::shared_ptr<Kernel> fromTaps(const std::vector<double> &l, const std::vector<double> &r, int extraLatency, int firHalf) {
         auto k = std::make_shared<Kernel>();
-        k->len = int(std::min<size_t>(std::max(l.size(), r.size()), MaxTaps)); k->latency = B0 + extraLatency; k->fir_half = firHalf;
+        k->len = int(std::min<size_t>(std::max(l.size(), r.size()), size_t(kStageT[kStages]))); k->latency = B0 + extraLatency; k->fir_half = firHalf;
         double total = 0;
         for (int t = 0; t < k->len; ++t) total += (t < int(l.size()) ? l[t] * l[t] : 0) + (t < int(r.size()) ? r[t] * r[t] : 0);
         double tail = 0; k->need = 0;

@@ -51,8 +51,10 @@ struct ConvState {
         std::shared_ptr<const FftTables> fft;
     } st[kStages];
     ConvState() = default;
-    explicit ConvState(const Kernel &k) {
-        const int top = k.top();
+    // every stage, so that any kernel fits and a change between kernels of one delay is always a crossfade in place
+    // (~10 MB); a stage no kernel uses does no work
+    explicit ConvState(const Kernel &) {
+        const int top = kStages - 1;
         int ring = 1024; while (ring < 4 * kStageB[top]) ring <<= 1;
         mask = ring - 1;
         for (auto *v : {&inL, &inR, &outL, &outR}) v->assign(size_t(ring), 0.0);
@@ -96,7 +98,7 @@ public:
     void swap(const Kernel *nk, int64_t due, int R) {
         int64_t n0 = std::max(due, n);
         for (int s = 0; s < kStages; ++s) {
-            if (!s_.st[s].B) continue;
+            if (!s_.st[s].B || (k->st[s].P == 0 && nk->st[s].P == 0)) continue;   // a stage neither kernel uses
             const int B = kStageB[s];
             const int64_t next = (n / B + 1) * B;   // the next job's boundary
             n0 = std::max(n0, s == 0 ? next : next - B + kStageT[s] + B0);
@@ -112,6 +114,10 @@ public:
             auto &t = s_.st[s];
             if (!t.B) continue;
             Job &j = jobs_[s];
+            if (!j.on && k->st[s].P == 0 && !(kn && kn->st[s].P)) {   // unused: no work; its history restarts when used
+                t.valid = 0;
+                continue;
+            }
             if (j.on && s > 0) {
                 const int due = int(std::min<int64_t>(j.U, ((i + 1 - j.t) * j.U + t.B - 1) / t.B));
                 while (j.u < due) unit(s, j);
@@ -403,13 +409,17 @@ bool load_ir(const std::string &path, double rate, std::vector<double> &l, std::
 
 // an IR handed over as samples (Web Audio decodes the file itself)
 std::string ir_mem_key(const prodsp_config &c) {
+    // every sample counts (FNV-1a over all the bytes): a new file always gets a new kernel
     uint64_t h = 1469598103934665603ull;
-    const size_t n = size_t(c.ir_frames) * size_t(c.ir_channels);
-    for (size_t i = 0; i < n; i += 7) { uint32_t v; std::memcpy(&v, &c.ir_samples[i], 4); h = (h ^ v) * 1099511628211ull; }
+    const size_t n = size_t(c.ir_frames) * size_t(c.ir_channels) * sizeof(float);
+    const unsigned char *b = reinterpret_cast<const unsigned char *>(c.ir_samples);
+    for (size_t i = 0; i < n; ++i) h = (h ^ b[i]) * 1099511628211ull;
     return "|irmem|" + std::to_string(c.ir_frames) + "," + std::to_string(c.ir_channels) + "," + std::to_string(c.ir_rate) + "," + std::to_string(h);
 }
 
 }  // namespace
+
+
 
 
 namespace {
@@ -417,7 +427,7 @@ namespace {
 // resampling offset), so an impulse response switches on and off in place. A linear-phase EQ needs more: the
 // delay grows once, through an explicit muted transition (out, silence while the new delay fills, in), never by
 // mixing two delays. It only shrinks at a reset (seek, new stream), where there is silence anyway.
-constexpr int kOffsetRoom = 144;
+constexpr int kOffsetRoom = 256;   // an IR resampled up to 8x (8 kHz -> 48 kHz, 24 kHz -> 192 kHz)
 constexpr int kFloor = B0 + kOffsetRoom;
 int target_delay(const Kernel *k) { return k ? std::max(k->latency, kFloor + k->fir_half) : kFloor; }
 }  // namespace
@@ -546,16 +556,20 @@ inline void control(prodsp *p) {
     Convolver &c = p->conv;
     if (p->mute) {
         if (p->mute == 1) {
+            // the change that needed a longer delay was taken back (or replaced by one that fits): fade back in
+            // from where the fade-out is; the delay never shrinks here
+            if (!(K && target_delay(K) > p->d)) { p->mute = 3; return; }
             if ((p->mute_g -= 1.0 / p->fade5) <= 0) {
                 p->mute_g = 0; p->mute = 2; p->hold = 0;
-                p->d_old = p->d; p->d = target_delay(K);
+                p->d_old = p->d; p->d = std::max(p->d, target_delay(K));
                 c.stop(); p->wet = 0;
                 if (K && start_conv(p, K, true)) p->wet = 1;
             }
         } else if (p->mute == 2) {
             ++p->hold;
-            // exactly as long as the delay grew (the content goes on where it stopped), once the convolver caught up
-            if (p->hold >= p->d - p->d_old && p->conv_lag == 0) p->mute = 3;
+            // exactly as long as the delay grew: the content goes on where it stopped. A convolver still catching up
+            // (an IR resampled more than 8x) comes in once it has: until then the dry signal, at the same delay
+            if (p->hold >= p->d - p->d_old) { p->mute = 3; if (p->conv_lag > 0) p->wet = 0; }
         } else if ((p->mute_g += 1.0 / p->fade5) >= 1) { p->mute_g = 1; p->mute = 0; }
         return;
     }
@@ -574,7 +588,7 @@ inline void control(prodsp *p) {
         if (p->wet <= 0) { p->wet = 0; c.stop(); }
         return;
     }
-    if (K) start_conv(p, K);
+    if (K) start_conv(p, K, true);   // fed its FIR's history at once: settled by the time the change is due
 }
 
 inline void ring_read(const prodsp *p, const std::vector<double> &r, int delay, double &l, double &rr) {
@@ -675,12 +689,18 @@ int prodsp_configure(prodsp *p, const prodsp_config *c, char *err, int err_len) 
             else if (conv) load_ir(cfg.ir_path, rate, irl, irr, offset, error);
 #endif
             if (!fir.empty() || !irl.empty()) {
-                const auto kl = irl.empty() ? fir : fir.empty() ? irl : convolve(fir, irl, MaxTaps);
-                const auto kr = irr.empty() ? fir : fir.empty() ? irr : convolve(fir, irr, MaxTaps);
-                // the delay inside the kernel: half the FIR, and the resampler's offset (an identity IR at another rate)
+                auto kl = irl.empty() ? fir : fir.empty() ? irl : convolve(fir, irl, MaxTaps);
+                auto kr = irr.empty() ? fir : fir.empty() ? irr : convolve(fir, irr, MaxTaps);
+                // the delay inside the kernel: half the FIR, and the resampler's offset (an identity IR at another rate).
+                // Padded with zeros up to the room the fixed delay keeps for that offset, so every kernel of a kind
+                // (with or without the linear-phase EQ) has one delay: a change between them crossfades in place.
                 const int half = fir.empty() ? 0 : int(fir.size() / 2);
-                auto k = Kernel::fromTaps(kl, kr, half + (irl.empty() ? 0 : offset), half);
-                k->need = fir.empty() ? 0 : energyNeed(fir);   // what a muted start primes: the FIR (an IR's tail builds up)
+                const int off = irl.empty() ? 0 : offset, pad = std::max(0, kOffsetRoom - off);
+                if (pad) { kl.insert(kl.begin(), size_t(pad), 0.0); kr.insert(kr.begin(), size_t(pad), 0.0); }
+                if (kl.size() > size_t(MaxTaps + pad)) kl.resize(size_t(MaxTaps + pad));
+                if (kr.size() > size_t(MaxTaps + pad)) kr.resize(size_t(MaxTaps + pad));
+                auto k = Kernel::fromTaps(kl, kr, half + off + pad, half);
+                k->need = fir.empty() ? 0 : energyNeed(fir) + pad;   // what a muted start primes: the FIR (an IR's tail builds up)
                 if (target_delay(k.get()) + 2 < p->cap) {
                     p->kernel = k;
                     p->spare = std::make_shared<ConvState>(*k);
@@ -799,7 +819,7 @@ void prodsp_process(prodsp *p, double *buf, int frames) {
         if (p->conv.k) {   // the convolver's input is the same signal, delayed so its output lines up with the dry one
             double wl, wr;
             if (p->conv_lag > 0) {   // catching up: one or two older inputs first (two while the silence would end before)
-                const int extra = p->conv_lag > std::max<int64_t>(1, p->d - p->d_old - p->hold) ? 2 : 1;
+                const int extra = p->mute == 2 && p->conv_lag > std::max<int64_t>(1, p->d - p->d_old - p->hold) ? 2 : 1;
                 for (int x = 0; x < extra && p->conv_lag > 0; ++x) { ring_read(p, p->ry, p->conv_e + p->conv_lag, wl, wr); p->conv.process(wl, wr); --p->conv_lag; }
             }
             ring_read(p, p->ry, p->conv_e + p->conv_lag, wl, wr);

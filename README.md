@@ -17,7 +17,7 @@ web/           the extension's page (manifest.json; added with MIKU's DSP panel 
 ## Where it runs, and its delay
 
 After MIKU's EQ, crossfeed, channel matrix and channel delay, before the volume and the limiter, in every core.
-From the start of every stream the output is 400 frames late, so an impulse response switches on and off in place.
+From the start of every stream the output is 512 frames late, so an impulse response switches on and off in place.
 When the linear-phase EQ needs a longer delay it grows through one explicit muted transition, exactly as long as the
 growth, and playback resumes where it stopped. The delay only shrinks at a seek or a new stream. See `native/prodsp.h`.
 

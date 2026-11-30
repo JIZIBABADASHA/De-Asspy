@@ -10,17 +10,21 @@
  * Threads:
  *   prodsp_create / destroy / configure / bypass: one control thread. configure() reads files and designs
  *     everything there, buffers included, and hands it over without blocking the audio thread.
- *   prodsp_process / reset: the audio thread. Never allocates, locks or frees. A reset clears ~2 MB (0.1 ms).
+ *   prodsp_process / reset: the audio thread. Never allocates, locks or frees. A reset clears ~4 MB at 192 kHz (0.1-0.2 ms).
  *   prodsp_latency / max_gain_db / active: any thread.
  *
  * Delay: the output is the input `prodsp_latency()` frames later, the same for the dry and the wet signal, so a
  * switch never mixes two delays:
- *   - from the start of every stream the delay is 400 frames (the convolver's 256-frame block and room for an IR's
- *     resampling offset), whatever is on: an impulse response switches on and off in place, aligned;
+ *   - from the start of every stream the delay is 512 frames (the convolver's 256-frame block and room for the
+ *     offset of an IR resampled up to 8x), whatever is on: an impulse response switches on and off in place;
+ *   - every kernel is padded to the delay of its kind (with or without the linear-phase EQ), so a change between
+ *     two of a kind (another IR, an EQ band in linear phase) crossfades in place, keeping the history;
  *   - the linear-phase EQ needs half its FIR more: the delay grows once, through an explicit muted transition
- *     (5 ms out, silence while the new delay fills, 5 ms in; the content resumes where it stopped, the reported
- *     delay rises during the silence so a clock that subtracts it stands still);
- *   - the delay only shrinks at prodsp_reset() (a seek, a new stream): `latency` frames of silence follow.
+ *     (5 ms out, silence exactly as long as the growth, 5 ms in: the content resumes where it stopped, and the
+ *     reported delay rises during the silence so a clock that subtracts it stands still). While muted the
+ *     convolver is fed the FIR's history from the stage's own buffer, so it is settled when sound returns;
+ *   - a change taken back during the fade-out fades back in; the delay never shrinks without prodsp_reset() (a
+ *     seek, a new stream), after which `latency` frames of silence follow.
  * A kernel change takes effect when the changes made before this stage at the same moment reach the output.
  * The convolver is partitioned non-uniformly (256 / 2048 / 16384) and spreads the large blocks' work over the
  * frames that follow, so the cost per process() call stays even with 262,144-tap responses and 128-frame calls.
