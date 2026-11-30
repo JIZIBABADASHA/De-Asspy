@@ -105,7 +105,8 @@ PRODSP_API void prodsp_kernel_free(double *blob);
 PRODSP_API int prodsp_prepare(prodsp *p);
 /* on: hold-to-compare: the aligned dry signal only (the delay stays, so nothing jumps) */
 PRODSP_API void prodsp_bypass(prodsp *p, int on);
-/* the level the host applied before this stage (its volume): the compressor's detector divides it out */
+/* the gain a host applied before this stage (a core whose volume comes first, as Daphne): the compressor's detector
+ * divides it out, so it never follows the volume. MIKU's own cores apply the volume after the stage: they leave it at 1 */
 PRODSP_API void prodsp_input_gain(prodsp *p, double gain);
 /* stereo interleaved, in place */
 PRODSP_API void prodsp_process(prodsp *p, double *buf, int frames);
