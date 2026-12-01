@@ -9,7 +9,10 @@
   const GAIN = ['PK', 'LSC', 'HSC', 'BP', 'TILT'];
   const SLOPES = [6, 12, 18, 24, 36, 48, 72, 96];
   const F0 = 20, F1 = 20000, DB = 18;
-  let soloOff = null;   // ends a 單獨聽 still held from an editor that has been redrawn away
+  // 單獨聽 held: lives across redraws of the panel (the stage's answer to the preview redraws it), ended only by letting go
+  // (watched on the window, so a button redrawn away still ends it), the window losing focus, or the page hiding
+  let hold = null;
+  const endHold = () => { if (hold) hold.release(); };
   const steep = b => (b.type === 'LP' || b.type === 'HP') && (b.slope || 12) !== 12;
   const hasGain = b => GAIN.includes(b.type);
   const hasQ = b => !steep(b) && b.type !== 'TILT';
@@ -65,7 +68,6 @@
    * redraw, preview(settings), restore(), rate(), importText() }
    */
   function editor(ctx) {
-    if (soloOff) soloOff();
     const { s, T } = ctx, H = typeof h === 'function' ? h : null;
     if (!s.bands) s.bands = [];
     state.sel = Math.max(0, Math.min(state.sel, s.bands.length - 1));
@@ -222,21 +224,26 @@
       const one = t === 'LSC' || t === 'LP' ? { type: 'LP', fc: b.fc, q: 0.707, slope: 24 } : t === 'HSC' || t === 'HP' ? { type: 'HP', fc: b.fc, q: 0.707, slope: 24 } : { type: 'BP', fc: b.fc, q, gain: 0 };
       return [{ on: true, ch: 'LR', gain: 0, slope: 12, ...one }];
     };
-    // the hold is watched on the window too: the button can be redrawn away while held, and then gets no pointerup/keyup
-    let held = false;
-    const keyUp = e => { if (e.key === ' ' || e.key === 'Enter') release(); }, hidden = () => { if (document.hidden) release(); };
+    // the hold is watched on the window: the button can be redrawn away while held, and then gets no pointerup/keyup
+    const keyUp = e => { if (e.key === ' ' || e.key === 'Enter') endHold(); }, hidden = () => { if (document.hidden) endHold(); };
     const watch = on => {
       const f = on ? 'addEventListener' : 'removeEventListener';
-      window[f]('pointerup', release, true); window[f]('pointercancel', release, true); window[f]('keyup', keyUp, true); window[f]('blur', release);
+      window[f]('pointerup', endHold, true); window[f]('pointercancel', endHold, true); window[f]('keyup', keyUp, true); window[f]('blur', endHold);
       document[f]('visibilitychange', hidden);
     };
-    const down = e => { e.preventDefault(); if (held) return; held = true; soloOff = release; watch(true); solo.classList.add('on'); ctx.preview({ ...s, on: true, bandsOn: true, bands: soloBands() }); };
-    function release() { if (!held) return; held = false; if (soloOff === release) soloOff = null; watch(false); solo.classList.remove('on'); ctx.restore(); }
+    const down = e => {
+      e.preventDefault(); if (hold) return;
+      hold = { release: () => { hold = null; watch(false); document.querySelectorAll('.pq-solo.on').forEach(x => x.classList.remove('on')); ctx.restore(); } };
+      watch(true); solo.classList.add('on'); ctx.preview({ ...s, on: true, bandsOn: true, bands: soloBands() });
+    };
+    if (hold) solo.classList.add('on');   // redrawn while held: still held
+    // a button being redrawn away (blur / lost capture fire while it is still in the page) does not end it: look after
+    const mine = () => setTimeout(() => { if (solo.isConnected) endHold(); });
     solo.onpointerdown = e => { solo.setPointerCapture(e.pointerId); down(e); };
-    solo.onpointerup = solo.onpointercancel = solo.onlostpointercapture = release;
+    solo.onpointerup = solo.onpointercancel = solo.onlostpointercapture = mine;
     solo.onkeydown = e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) down(e); };
-    solo.onkeyup = e => { if (e.key === ' ' || e.key === 'Enter') release(); };
-    solo.onblur = release;
+    solo.onkeyup = e => { if (e.key === ' ' || e.key === 'Enter') endHold(); };
+    solo.onblur = mine;
     ed.append(H('div', { class: 'dsp-row pq-head' }, ctx.sw(b.on !== false, v => upd(x => { x.on = v; })), H('b', { class: 'pq-n' }, T`頻段 ${i + 1}`), solo,
       H('span', { class: 'grow' }), H('button', { class: 'btn small ghost', onclick: () => ctx.set(x => { x.bands.splice(i, 1); state.sel = Math.max(0, i - 1); }, true) }, T('刪除'))));
     const typeSel = H('select', { class: 'sel', onchange: () => upd(x => { x.type = typeSel.value; }) });
@@ -257,5 +264,5 @@
     return box;
   }
 
-  window.DeAsspyEq = { editor, curve, sections, COLORS };
+  window.DeAsspyEq = { holding: () => !!hold, editor, curve, sections, COLORS };
 })();

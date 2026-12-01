@@ -1,8 +1,8 @@
 // De-Asspy panel behaviour test, in a real browser with MIKU's mock host (no player needed).
 //   node tools/ui-test.js <MIKU wwwroot> [engine: chromium|webkit]
 // Run by MIKU's tools/regress.sh. Checks that 單獨聽 (hold to solo a band) always ends with the confirmed
-// settings sent again: let go normally, after the panel was redrawn while held, by keyboard, after the drawer
-// closed, and when the window lost focus. Before the fix a redraw while held left the stage on the solo filter.
+// settings sent again (let go normally, after the panel was redrawn while held, by keyboard, after the drawer closed,
+// when the window lost focus), and that a redraw while held (the host redraws after every preview) does not end it.
 const fs = require('fs'), path = require('path');
 const [root, engine = 'chromium'] = process.argv.slice(2);
 if (!root) { console.error('usage: node tools/ui-test.js <MIKU wwwroot> [chromium|webkit]'); process.exit(2); }
@@ -38,7 +38,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
       if (m === 'ready') return call(m, a).then(r => { r.extensions = [{ id: 'prodsp', scripts: ['/ext/prodsp-hrtf.js', '/ext/prodsp-eq.js', '/ext/prodsp.js'], styles: ['/ext/prodsp.css'] }]; return r; });
       if (m === 'ext.prodsp.get') return Promise.resolve({ settings: JSON.parse(JSON.stringify(ps)), ready: true, status: [] });
       if (m === 'ext.prodsp.heads') return Promise.resolve({ heads: [] });
-      if (m === 'ext.prodsp.preview') { window.__calls.push('preview:' + types(a.settings)); return Promise.resolve({}); }
+      if (m === 'ext.prodsp.preview') { window.__calls.push('preview:' + types(a.settings)); setTimeout(() => Dsp.render(), 20); return Promise.resolve({}); }   // like the host: the stage's change redraws the panel
       if (m === 'ext.prodsp.set') { window.__calls.push('set:' + types(a.settings)); ps = a.settings; return Promise.resolve({ status: [] }); }
       return call(m, a);
     };
@@ -56,17 +56,25 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
     if (!ok) bad++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${c.join(' , ') || '(nothing sent)'}`);
   };
+  // still held: only the preview was sent, and the (maybe redrawn) button shows it — unless the hold was meant to end
+  const held = async name => {
+    if (/drawer closed|loses focus/.test(name)) return;
+    const r = await page.evaluate(() => ({ c: window.__calls.slice(), on: !!document.querySelector('.pq-solo.on') }));
+    const ok = r.c.length === 1 && r.c[0].startsWith('preview:') && r.on;
+    if (!ok) bad++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} (while held): ${r.c.join(' , ')}${r.on ? '' : ' (button not shown held)'}`);
+  };
   const hold = async (name, mid) => {
     const el = await page.$('.pq-solo'); await el.scrollIntoViewIfNeeded(); const r = await el.boundingBox();
     await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down(); await page.waitForTimeout(120);
     await mid(); await page.waitForTimeout(120);
-    await page.mouse.up(); await verdict(name);
+    await held(name); await page.mouse.up(); await verdict(name);
   };
   await hold('hold, let go', async () => {});
   await hold('hold, panel redrawn, let go', () => page.evaluate(() => Dsp.render()));
   await hold('hold, panel redrawn 3 times, let go', () => page.evaluate(() => { Dsp.render(); Dsp.render(); Dsp.render(); }));
   await page.focus('.pq-solo'); await page.keyboard.down(' '); await page.waitForTimeout(120);
-  await page.evaluate(() => Dsp.render()); await page.waitForTimeout(120); await page.keyboard.up(' ');
+  await page.evaluate(() => Dsp.render()); await page.waitForTimeout(120); await held('space held, panel redrawn'); await page.keyboard.up(' ');
   await verdict('space held, panel redrawn, space up');
   await hold('hold, drawer closed, let go', () => page.evaluate(() => Drawer.toggle('dsp')));
   await openPanel();

@@ -301,8 +301,8 @@
       loadHeads();
       let timer = 0;
       const send = () => { clearTimeout(timer); timer = setTimeout(async () => { try { const r = await api.rpc('set', { settings: s }); if (r && r.status) status = r.status; } catch (e) { console.error('[prodsp]', e); } }, 60); };
-      // 單獨聽: a preview session (played, never saved). Letting go, any redraw of the panel, or leaving the window ends
-      // it and sends the confirmed settings again, so the stage can never stay on the solo filter.
+      // 單獨聽: a preview session (played, never saved). Letting go or leaving the window ends it and sends the confirmed
+      // settings again; a redraw keeps it only while the button is still held (prodsp-eq.js), so it can never be left on.
       let pv = false;
       const pvBegin = settings => { pv = true; clearTimeout(timer); return api.rpc('preview', { settings }).catch(e => console.error('[prodsp]', e)); };
       const pvEnd = () => { if (!pv) return; pv = false; return api.rpc('set', { settings: s }).catch(e => console.error('[prodsp]', e)); };
@@ -327,7 +327,7 @@
           return r;
         },
         draw(box, ui) {
-          pvEnd();
+          if (!(window.DeAsspyEq && DeAsspyEq.holding())) pvEnd();
           if (!s) return;
           const set = (fn, redraw) => { fn(s); send(); if (redraw) ui.redraw(); };
           const on = ui.live && s.on && ready;
