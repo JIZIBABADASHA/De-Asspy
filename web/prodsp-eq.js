@@ -9,6 +9,7 @@
   const GAIN = ['PK', 'LSC', 'HSC', 'BP', 'TILT'];
   const SLOPES = [6, 12, 18, 24, 36, 48, 72, 96];
   const F0 = 20, F1 = 20000, DB = 18;
+  let soloOff = null;   // ends a 單獨聽 still held from an editor that has been redrawn away
   const steep = b => (b.type === 'LP' || b.type === 'HP') && (b.slope || 12) !== 12;
   const hasGain = b => GAIN.includes(b.type);
   const hasQ = b => !steep(b) && b.type !== 'TILT';
@@ -64,6 +65,7 @@
    * redraw, preview(settings), restore(), rate(), importText() }
    */
   function editor(ctx) {
+    if (soloOff) soloOff();
     const { s, T } = ctx, H = typeof h === 'function' ? h : null;
     if (!s.bands) s.bands = [];
     state.sel = Math.max(0, Math.min(state.sel, s.bands.length - 1));
@@ -220,9 +222,16 @@
       const one = t === 'LSC' || t === 'LP' ? { type: 'LP', fc: b.fc, q: 0.707, slope: 24 } : t === 'HSC' || t === 'HP' ? { type: 'HP', fc: b.fc, q: 0.707, slope: 24 } : { type: 'BP', fc: b.fc, q, gain: 0 };
       return [{ on: true, ch: 'LR', gain: 0, slope: 12, ...one }];
     };
+    // the hold is watched on the window too: the button can be redrawn away while held, and then gets no pointerup/keyup
     let held = false;
-    const down = e => { e.preventDefault(); if (held) return; held = true; solo.classList.add('on'); ctx.preview({ ...s, on: true, bandsOn: true, bands: soloBands() }); };
-    const release = () => { if (!held) return; held = false; solo.classList.remove('on'); ctx.restore(); };
+    const keyUp = e => { if (e.key === ' ' || e.key === 'Enter') release(); }, hidden = () => { if (document.hidden) release(); };
+    const watch = on => {
+      const f = on ? 'addEventListener' : 'removeEventListener';
+      window[f]('pointerup', release, true); window[f]('pointercancel', release, true); window[f]('keyup', keyUp, true); window[f]('blur', release);
+      document[f]('visibilitychange', hidden);
+    };
+    const down = e => { e.preventDefault(); if (held) return; held = true; soloOff = release; watch(true); solo.classList.add('on'); ctx.preview({ ...s, on: true, bandsOn: true, bands: soloBands() }); };
+    function release() { if (!held) return; held = false; if (soloOff === release) soloOff = null; watch(false); solo.classList.remove('on'); ctx.restore(); }
     solo.onpointerdown = e => { solo.setPointerCapture(e.pointerId); down(e); };
     solo.onpointerup = solo.onpointercancel = solo.onlostpointercapture = release;
     solo.onkeydown = e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) down(e); };

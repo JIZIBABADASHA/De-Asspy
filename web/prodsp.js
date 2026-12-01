@@ -305,6 +305,11 @@
       loadHeads();
       let timer = 0;
       const send = () => { clearTimeout(timer); timer = setTimeout(async () => { try { const r = await api.rpc('set', { settings: s }); if (r && r.status) status = r.status; } catch (e) { console.error('[prodsp]', e); } }, 60); };
+      // 單獨聽: a preview session (played, never saved). Letting go, any redraw of the panel, or leaving the window ends
+      // it and sends the confirmed settings again, so the stage can never stay on the solo filter.
+      let pv = false;
+      const pvBegin = settings => { pv = true; clearTimeout(timer); return api.rpc('preview', { settings }).catch(e => console.error('[prodsp]', e)); };
+      const pvEnd = () => { if (!pv) return; pv = false; return api.rpc('set', { settings: s }).catch(e => console.error('[prodsp]', e)); };
       const rate = () => (App.state.signal && App.state.signal.outputRate) || 48000;
       // the linear-phase FIR's delay (native/prodsp_math.h linearPhaseTaps: a power of two, at least a third of a second)
       const activeBands = () => s.bandsOn === false ? 0 : s.bands.filter(b => b.on && (b.gain || ['LP', 'HP', 'NOTCH', 'BP'].includes(b.type))).length;
@@ -326,6 +331,7 @@
           return r;
         },
         draw(box, ui) {
+          pvEnd();
           if (!s) return;
           const set = (fn, redraw) => { fn(s); send(); if (redraw) ui.redraw(); };
           const on = ui.live && s.on && ready;
@@ -349,8 +355,7 @@
           };
           const bandKids = [window.DeAsspyEq ? DeAsspyEq.editor({
             s, T, slide: ui.slide, sw: ui.sw, set, live: send, rate, importText,
-            preview: settings => api.rpc('preview', { settings }).catch(e => console.error('[prodsp]', e)),
-            restore: () => api.rpc('set', { settings: s }).catch(e => console.error('[prodsp]', e)),
+            preview: pvBegin, restore: pvEnd,
           }) : h('div', { class: 'dsp-hint' }, 'prodsp-eq.js')];
 
           /* impulse response */
