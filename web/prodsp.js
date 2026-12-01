@@ -15,8 +15,7 @@
       '自動防削波': 'Automatic clipping protection', '延遲 {0} ms': 'Delay {0} ms', '頻率': 'Frequency', '類型': 'Type', '聲道': 'Channel',
       '分聲道 EQ · {0} 段': 'Per-channel EQ · {0} bands', '沒有找到濾波器': 'No filters found', '已匯入 {0} 段': 'Imported {0} bands',
       '虛擬喇叭': 'Virtual speakers',
-      '專業 EQ': 'Pro EQ',
-      '專業 EQ · {0} 段': 'Pro EQ · {0} bands',
+      'EQ · {0} 段': 'EQ · {0} bands',
       '每一段可以作用在兩聲道、單一聲道、中央（M）或兩側（S），各有自己的顏色和曲線。': 'Each band works on both channels, one channel, the mid (M) or the sides (S), with its own colour and curve.',
       '兩組設定，一鍵切換比較': 'Two sets: switch to compare',
       '把目前這組複製到另一組': 'Copy this set to the other one',
@@ -101,8 +100,6 @@
       '自動防削波': '自动防削波', '延遲 {0} ms': '延迟 {0} ms', '頻率': '频率', '類型': '类型', '聲道': '声道',
       '分聲道 EQ · {0} 段': '分声道 EQ · {0} 段', '沒有找到濾波器': '没有找到滤波器', '已匯入 {0} 段': '已导入 {0} 段',
       '虛擬喇叭': '虚拟音箱',
-      '專業 EQ': '专业 EQ',
-      '專業 EQ · {0} 段': '专业 EQ · {0} 段',
       '每一段可以作用在兩聲道、單一聲道、中央（M）或兩側（S），各有自己的顏色和曲線。': '每一段可以作用在两声道、单一声道、中央（M）或两侧（S），各有自己的颜色和曲线。',
       '兩組設定，一鍵切換比較': '两组设置，一键切换比较',
       '把目前這組複製到另一組': '把当前这组复制到另一组',
@@ -187,8 +184,7 @@
       '自動防削波': '自動クリップ防止', '延遲 {0} ms': '遅延 {0} ms', '頻率': '周波数', '類型': 'タイプ', '聲道': 'チャンネル',
       '分聲道 EQ · {0} 段': 'チャンネル別 EQ · {0} バンド', '沒有找到濾波器': 'フィルターが見つかりません', '已匯入 {0} 段': '{0} バンドを読み込みました',
       '虛擬喇叭': 'バーチャルスピーカー',
-      '專業 EQ': 'プロ EQ',
-      '專業 EQ · {0} 段': 'プロ EQ · {0} バンド',
+      'EQ · {0} 段': 'EQ · {0} バンド',
       '每一段可以作用在兩聲道、單一聲道、中央（M）或兩側（S），各有自己的顏色和曲線。': '各バンドは両チャンネル、片チャンネル、中央（M）、サイド（S）のどれかに効き、それぞれ色と曲線を持ちます。',
       '兩組設定，一鍵切換比較': '2 つの設定を切り替えて比較',
       '把目前這組複製到另一組': 'この設定をもう一方にコピー',
@@ -324,7 +320,7 @@
           // a v2 panel: each step opens its card
           const v2 = typeof Dsp !== 'undefined' && Dsp.v >= 2, step = (key, text) => r.push(v2 ? { key: 'prodsp.' + key, text: 'De-Asspy：' + text } : text);
           if (s.linearPhase && hostEqLive()) step('lp', T('線性相位 EQ'));
-          if (n) step('bands', T`專業 EQ · ${n} 段`);
+          if (n) step('bands', T`EQ · ${n} 段`);
           if (s.ir.on && s.ir.path) step('ir', T('IR 摺積'));
           if (s.space && s.space.on) step('space', T('虛擬喇叭'));
           if (s.comp.on) step('comp', T('多頻段壓縮'));
@@ -343,7 +339,7 @@
           /* linear-phase EQ */
           const lpText = T`把上面參數等化器的曲線改用線性相位 FIR 執行：不改變相位，但聲音會晚一點出來（約 ${lpMs()} ms）。`;
 
-          /* the pro EQ (the per-channel bands): prodsp-eq.js */
+          /* the EQ (the per-channel bands): prodsp-eq.js */
           const importText = async () => {
             try {
               const r = await api.rpc('pickText'); if (!r || !r.text) return;
@@ -409,7 +405,7 @@
           if (!(ui.v >= 2)) {
             // an older MIKU: one De-Asspy card with the EQ tools in it
             kids.push(opt(T('線性相位 EQ'), lpText, s.linearPhase, lpSw));
-            kids.push(h('div', { class: 'dsp-sub' }, T('專業 EQ'), h('small', { class: 'muted' }, T('每一段可以作用在兩聲道、單一聲道、中央（M）或兩側（S），各有自己的顏色和曲線。'))), ...bandKids);
+            kids.push(h('div', { class: 'dsp-sub' }, 'EQ', h('small', { class: 'muted' }, T('每一段可以作用在兩聲道、單一聲道、中央（M）或兩側（S），各有自己的顏色和曲線。'))), ...bandKids);
             kids.push(opt(T('自動防削波'), '', s.autoPreamp, v => set(x => { x.autoPreamp = v; })));
             box.append(ui.card(on, h('span', null, 'De-Asspy', ' ', lat ? h('small', { class: 'muted' }, T`延遲 ${lat} ms`) : ''), masterSw, ...kids));
             box.append(ui.card(on && s.ir.on, T('IR 摺積'), ui.sw(s.ir.on, v => set(x => { x.ir.on = v; if (v) x.on = true; })), ...irKids));
@@ -425,7 +421,7 @@
           const headName = ((heads.find(x => x.id === sp.head) || {}).name) || sp.head;
           box.append(ui.card(on && s.linearPhase && eqLive, T('線性相位 EQ'), ui.sw(s.linearPhase, lpSw), h('div', { class: 'dsp-hint', style: { marginTop: 0 } }, lpText),
             { key: 'prodsp.lp', summary: T`延遲約 ${lpMs()} ms`, idle: why(eqLive ? '' : T('上面的參數等化器關著或沒有頻段，線性相位沒有東西可做。')) }));
-          box.append(ui.card(on && s.bandsOn !== false && n > 0, T('專業 EQ'), ui.sw(s.bandsOn !== false, v => set(x => { x.bandsOn = v; if (v) x.on = true; }, true)),
+          box.append(ui.card(on && s.bandsOn !== false && n > 0, 'EQ', ui.sw(s.bandsOn !== false, v => set(x => { x.bandsOn = v; if (v) x.on = true; }, true)),
             h('div', { class: 'dsp-hint', style: { marginTop: 0 } }, T('每一段可以作用在兩聲道、單一聲道、中央（M）或兩側（S），各有自己的顏色和曲線。')), ...bandKids,
             { key: 'prodsp.bands', summary: n ? T`${n} 段` : '', idle: why(n ? '' : T('還沒有作用中的頻段。')) }));
           box.append(ui.card(on && s.ir.on && !!irName, irName ? T`IR 摺積：${irName}` : T('IR 摺積'), ui.sw(s.ir.on, v => set(x => { x.ir.on = v; if (v) x.on = true; })), ...irKids,

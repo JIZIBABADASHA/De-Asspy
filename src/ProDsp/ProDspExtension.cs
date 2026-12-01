@@ -84,7 +84,7 @@ public sealed class ProDspExtension : IMikuExtension, IDspStageProvider
             if (!_ok || !s.On) return null;
             var parts = new List<string>();
             int n = !s.BandsOn ? 0 : s.Bands.Count(b => b.On && Native.ChannelOf(b.Ch) >= 0 && Native.Shapes(b));
-            if (n > 0) parts.Add($"專業 EQ · {n} 段");
+            if (n > 0) parts.Add($"EQ · {n} 段");
             if (s.LinearPhase) parts.Add("線性相位 EQ");
             if (s.Ir.On && !string.IsNullOrEmpty(s.Ir.Path)) parts.Add("IR · " + Path.GetFileName(s.Ir.Path));
             if (s.Comp.On) parts.Add("多頻段壓縮");

@@ -155,7 +155,7 @@ module.exports = {
       const s = settings;
       if (!s.on) return null;
       const parts = [], n = !s.bandsOn ? 0 : s.bands.filter(b => b.on && (b.gain || ['LP', 'HP', 'NOTCH', 'BP'].includes(b.type))).length;
-      if (n) parts.push(`專業 EQ · ${n} 段`);
+      if (n) parts.push(`EQ · ${n} 段`);
       if (s.linearPhase) parts.push('線性相位 EQ');
       if (s.ir.on && s.ir.path) parts.push('IR · ' + path.basename(s.ir.path));
       if (s.comp.on) parts.push('多頻段壓縮');

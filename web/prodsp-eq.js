@@ -1,5 +1,5 @@
 'use strict';
-/* De-Asspy's pro EQ editor (the per-channel bands): a graph with a node per band (drag: frequency and gain, wheel: Q or
+/* De-Asspy's EQ editor (the per-channel bands): a graph with a node per band (drag: frequency and gain, wheel: Q or
  * slope, double-click: a new band), each band's own curve in its colour and the total per channel, a strip of the bands,
  * the chosen band's controls, hold-to-solo and two sets (A / B). The responses are the stage's own designs
  * (native/prodsp.cpp design / sections), so the curve is what plays. Drawn on one canvas, only when something changes. */

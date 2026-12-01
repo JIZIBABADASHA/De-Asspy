@@ -13,7 +13,7 @@
 .prodsp-ab .chip { height: 40px; padding: 0 22px; font-size: 14px; }
 .prodsp-pick-result { font-size: 16px; font-weight: 600; margin: 8px 0; }
 .prodsp-auto { margin: 0 2px 6px; }
-/* the pro EQ (prodsp-eq.js) */
+/* the EQ (prodsp-eq.js) */
 .pq-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 8px; }
 .pq-bar .grow { flex: 1; }
 .pq-ab button { min-width: 38px; font-weight: 700; }
@@ -34,7 +34,7 @@
 .pq-head .grow { flex: 1; }
 .pq-n { font-size: 13px; }
 .pq-solo { touch-action: none; user-select: none; }
-.pq-solo.on { background: var(--c); color: #0b1015; }
+.pq-ed .btn.pq-solo.on { background: var(--c); border-color: var(--c); color: #0b1015; }
 .pq-row { gap: 10px; flex-wrap: wrap; }
 .pq-ch button { min-width: 40px; }
 .pq-slopes .chip { height: 26px; padding: 0 9px; }
