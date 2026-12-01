@@ -5,7 +5,7 @@
   const TR = {
     en: {
       '線性相位 EQ': 'Linear-phase EQ', '分聲道 EQ': 'Per-channel EQ', 'IR 摺積': 'IR convolution', '多頻段壓縮': 'Multiband compressor',
-      '線性相位': 'Linear phase', '不改變相位，但聲音會晚約 {0} ms 出來。分聲道、陷波這些頻段仍是一般的（最小相位）。': 'No phase change, but the sound comes about {0} ms later. Per-channel, notch and similar bands stay ordinary (minimum phase).',
+      '線性相位': 'Linear phase', 'M / S 聲道的 {0} 段': '{0} M / S bands', '傾斜 {0} 段': '{0} tilt bands', '不是 12 dB/oct 的高低通 {0} 段': '{0} high / low pass bands not at 12 dB/oct', '不改變相位，但聲音會晚約 {0} ms 出來。分聲道、陷波這些頻段仍是一般的（最小相位）。': 'No phase change, but the sound comes about {0} ms later. Per-channel, notch and similar bands stay ordinary (minimum phase).',
       '把上面參數等化器的曲線改用線性相位 FIR 執行：不改變相位，但聲音會晚一點出來（約 {0} ms）。': 'Runs the parametric EQ above as a linear-phase FIR: no phase change, but the sound comes a little later (about {0} ms).',
       '每一段只作用在一個聲道：左、右、中央（M）或兩側（S）。': 'Each band works on one channel only: left, right, mid (M) or side (S).',
       '新增頻段': 'Add band', '匯入 REW / Equalizer APO': 'Import REW / Equalizer APO', '刪除': 'Remove',
@@ -91,7 +91,7 @@
     },
     'zh-Hans': {
       '線性相位 EQ': '线性相位 EQ', '分聲道 EQ': '分声道 EQ', 'IR 摺積': 'IR 卷积', '多頻段壓縮': '多频段压缩',
-      '線性相位': '线性相位', '不改變相位，但聲音會晚約 {0} ms 出來。分聲道、陷波這些頻段仍是一般的（最小相位）。': '不改变相位，但声音会晚约 {0} ms 出来。分声道、陷波这些频段仍是一般的（最小相位）。',
+      '線性相位': '线性相位', 'M / S 聲道的 {0} 段': 'M / S 声道的 {0} 段', '傾斜 {0} 段': '倾斜 {0} 段', '不是 12 dB/oct 的高低通 {0} 段': '不是 12 dB/oct 的高低通 {0} 段', '不改變相位，但聲音會晚約 {0} ms 出來。分聲道、陷波這些頻段仍是一般的（最小相位）。': '不改变相位，但声音会晚约 {0} ms 出来。分声道、陷波这些频段仍是一般的（最小相位）。',
       '把上面參數等化器的曲線改用線性相位 FIR 執行：不改變相位，但聲音會晚一點出來（約 {0} ms）。': '把上面参数均衡器的曲线改用线性相位 FIR 执行：不改变相位，但声音会晚一点出来（约 {0} ms）。',
       '每一段只作用在一個聲道：左、右、中央（M）或兩側（S）。': '每一段只作用在一个声道：左、右、中央（M）或两侧（S）。',
       '新增頻段': '新增频段', '匯入 REW / Equalizer APO': '导入 REW / Equalizer APO', '刪除': '删除',
@@ -176,7 +176,7 @@
     },
     ja: {
       '線性相位 EQ': 'リニアフェーズ EQ', '分聲道 EQ': 'チャンネル別 EQ', 'IR 摺積': 'IR 畳み込み', '多頻段壓縮': 'マルチバンドコンプ',
-      '線性相位': 'リニアフェーズ', '不改變相位，但聲音會晚約 {0} ms 出來。分聲道、陷波這些頻段仍是一般的（最小相位）。': '位相は変わりませんが、音が約 {0} ms 遅れます。チャンネル別やノッチなどのバンドは通常（最小位相）のままです。',
+      '線性相位': 'リニアフェーズ', 'M / S 聲道的 {0} 段': 'M / S チャンネルのバンド {0} 個', '傾斜 {0} 段': 'チルト {0} 個', '不是 12 dB/oct 的高低通 {0} 段': '12 dB/oct 以外のハイ／ローパス {0} 個', '不改變相位，但聲音會晚約 {0} ms 出來。分聲道、陷波這些頻段仍是一般的（最小相位）。': '位相は変わりませんが、音が約 {0} ms 遅れます。チャンネル別やノッチなどのバンドは通常（最小位相）のままです。',
       '把上面參數等化器的曲線改用線性相位 FIR 執行：不改變相位，但聲音會晚一點出來（約 {0} ms）。': '上のパラメトリック EQ をリニアフェーズ FIR で処理します。位相は変わりませんが、音が少し遅れます（約 {0} ms）。',
       '每一段只作用在一個聲道：左、右、中央（M）或兩側（S）。': '各バンドは 1 つのチャンネルだけに効きます：左、右、ミッド（M）、サイド（S）。',
       '新增頻段': 'バンドを追加', '匯入 REW / Equalizer APO': 'REW / Equalizer APO から読み込む', '刪除': '削除',
@@ -281,16 +281,38 @@
     for (const line of String(text).split(/\r?\n/)) {
       const ch = line.match(/^\s*Channel\s*:\s*(.+)$/i);
       if (ch) { const c = ch[1].toUpperCase().split(/\s+/).filter(x => ['L', 'R'].includes(x)); chans = c.length === 1 ? c : ['LR']; continue; }
-      const m = line.match(/Filter\s*\d*\s*:\s*ON\s+(PK|PEQ|LSC?|HSC?|LPQ?|HPQ?)\b(.*)$/i);
+      const m = line.match(/Filter\s*\d*\s*:\s*(ON|OFF)\s+(PK|PEQ|LSC?|HSC?|LPQ?|HPQ?|NO|BP)\b(.*)$/i);
       if (!m) continue;
-      const t = m[1].toUpperCase(), rest = m[2];
+      const t = m[2].toUpperCase(), rest = m[3];
       const fc = +(rest.match(/Fc\s+([\d.]+)\s*Hz/i) || [])[1], gain = +(rest.match(/Gain\s+(-?[\d.]+)\s*dB/i) || [])[1] || 0;
-      const q = +(rest.match(/\bQ\s+([\d.]+)/i) || [])[1] || 0.707;
+      const q = +(rest.match(/\bQ\s+([\d.]+)/i) || [])[1] || (t === 'NO' ? 30 : 0.707);
       if (!(fc > 0)) continue;
-      const type = t === 'PEQ' ? 'PK' : t.startsWith('LS') ? 'LSC' : t.startsWith('HS') ? 'HSC' : t.startsWith('LP') ? 'LP' : t.startsWith('HP') ? 'HP' : 'PK';
-      for (const c of chans) out.push({ on: true, type, ch: c, fc, gain, q, slope: 12 });
+      const type = t === 'PEQ' ? 'PK' : t.startsWith('LS') ? 'LSC' : t.startsWith('HS') ? 'HSC' : t.startsWith('LP') ? 'LP' : t.startsWith('HP') ? 'HP' : t === 'NO' ? 'NOTCH' : t;
+      for (const c of chans) out.push({ on: m[1].toUpperCase() === 'ON', type, ch: c, fc, gain, q, slope: 12 });
     }
     return out.slice(0, 32);
+  }
+
+  /* This stage's bands as Equalizer APO text (after MIKU's own lines, which are on every channel), and what that format
+   * cannot say: M / S, tilt, pass filters steeper or gentler than 12 dB/oct, linear phase. */
+  function filtersText(bands, linearPhase) {
+    const APO = { PK: 'PK', LSC: 'LSC', HSC: 'HSC', LP: 'LP', HP: 'HP', NOTCH: 'NO', BP: 'BP' };
+    const fits = b => ['LR', 'L', 'R'].includes(b.ch || 'LR') && APO[b.type] && !((b.type === 'LP' || b.type === 'HP') && (b.slope || 12) !== 12);
+    const lines = []; let cur = 'all', n = 0;
+    for (const b of bands.filter(fits)) {
+      const ch = (b.ch || 'LR') === 'LR' ? 'all' : b.ch;
+      if (ch !== cur) { lines.push('Channel: ' + ch); cur = ch; }
+      const g = ['PK', 'LSC', 'HSC'].includes(b.type) ? ` Gain ${(+b.gain || 0).toFixed(1)} dB` : '';
+      lines.push(`Filter ${++n}: ${b.on !== false ? 'ON' : 'OFF'} ${APO[b.type]} Fc ${Math.round(b.fc)} Hz${g} Q ${(+b.q || 0.707).toFixed(2)}`);
+    }
+    if (cur !== 'all') lines.push('Channel: all');
+    const left = [], ms = bands.filter(b => b.ch === 'M' || b.ch === 'S').length, tilt = bands.filter(b => b.type === 'TILT' && b.ch !== 'M' && b.ch !== 'S').length;
+    const slope = bands.filter(b => (b.type === 'LP' || b.type === 'HP') && (b.slope || 12) !== 12 && b.ch !== 'M' && b.ch !== 'S').length;
+    if (ms) left.push(T`M / S 聲道的 ${ms} 段`);
+    if (tilt) left.push(T`傾斜 ${tilt} 段`);
+    if (slope) left.push(T`不是 12 dB/oct 的高低通 ${slope} 段`);
+    if (linearPhase) left.push(T('線性相位'));
+    return { text: lines.length ? '# De-Asspy\n' + lines.join('\n') : '', left };
   }
 
   MikuExt.register({
@@ -319,7 +341,29 @@
       const hostEqLive = () => { const d = App.settings.dsp; return !!(d && d.eqOn && (d.bands || []).some(b => b.on && (['LP', 'HP'].includes(String(b.type).toUpperCase()) || Math.abs(b.gain) > 1e-6))); };
       const lpMs = () => { let n = 4096; while (n < rate() / 3) n *= 2; return Math.round(1000 * (Math.min(n, 131072) / 2 + 512) / rate()); };
 
+      const ownBand = b => ({ on: b.on !== false, type: b.type, ch: b.ch || 'LR', fc: +b.fc, gain: +b.gain || 0, q: +b.q || 0.707, slope: b.slope || 12 });
       api.dspPanel({
+        /* the same EQ as MIKU's (Dsp.v 3): its presets, 全部歸零 and text carry this stage's bands and linear phase */
+        eqState() { return s ? { bands: s.bands.map(ownBand), linearPhase: !!s.linearPhase } : null; },
+        eqApply(st, cfg) {
+          if (!s) return;
+          s.bands = (st && Array.isArray(st.bands) ? st.bands : []).map(ownBand).slice(0, 32);
+          if (st && typeof st.linearPhase === 'boolean') s.linearPhase = st.linearPhase;
+          if (s.bands.length || s.linearPhase) s.on = true;
+          s.bandsOn = !!(cfg && cfg.eqOn);
+          union = null; send();
+        },
+        eqText() { return s ? filtersText(s.bands, !!s.linearPhase) : null; },
+        eqImport(text, cfg) {
+          if (!s) return 0;
+          const bands = parseFilters(text);
+          if (!bands.length) return 0;
+          cfg.bands = bands.filter(b => !stageOnly(b)).map(b => ({ on: b.on, type: b.type, fc: b.fc, gain: b.gain, q: b.q }));
+          s.bands = bands.filter(stageOnly).map(ownBand);
+          if (s.bands.length) s.on = true;
+          s.bandsOn = true; union = null; send();
+          return bands.length;
+        },
         active() {
           if (!s || !s.on) return [];
           const r = [], n = activeBands();
@@ -371,7 +415,7 @@
             set: (fn, redraw) => { fn(u); write(); on(); ui.push(); send(); if (redraw) ui.render(); },
             live: () => { write(); ui.edited(); send(); },
             // 單獨聽: MIKU's own EQ steps aside too, so only the one band's range is heard
-            preview: settings => { Host.call('dsp', { ...cfg, eqOn: false }); return pvBegin({ ...s, ...settings, ir: s.ir, space: s.space, comp: s.comp }); },
+            preview: settings => { Host.call('dsp', { ...cfg, eqOn: false, preview: true }); return pvBegin({ ...s, ...settings, ir: s.ir, space: s.space, comp: s.comp }); },
             restore: () => { const r = pvEnd(); Host.call('dsp', cfg); return r; },
           });
           const lpSw = v => { s.linearPhase = v; if (v) s.on = true; send(); ui.render(); };

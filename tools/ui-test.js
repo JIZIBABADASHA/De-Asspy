@@ -36,14 +36,14 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
       bands: [{ on: true, type: 'PK', ch: 'LR', fc: 120, gain: 3, q: 1, slope: 12 }, { on: true, type: 'HSC', ch: 'S', fc: 8000, gain: 2, q: 0.7, slope: 12 }],
       comp: { on: false, lo: 200, hi: 3000, attack: 10, release: 150, bands: [0, 1, 2].map(() => ({ threshold: -24, ratio: 2, makeup: 0 })) },
       space: { on: false, head: 'sadie-d1', angle: 30, room: 0.3, amount: 0.4, size: 1, timbre: 'original' } };
-    window.__calls = []; window.__saved = types(ps);
+    window.__calls = []; window.__saved = types(ps); window.__dspCalls = [];
     Mock.call = (m, a) => {
       if (m === 'ready') return call(m, a).then(r => {
         r.extensions = [{ id: 'prodsp', scripts: ['/ext/prodsp-hrtf.js', '/ext/prodsp-eq.js', '/ext/prodsp.js'], styles: ['/ext/prodsp.css'] }];
         Object.assign(r.settings.dsp, { enabled: true, eqOn: true, autoPreamp: true, bands: [{ on: true, type: 'PK', fc: 1000, gain: 2, q: 1 }] });
         return r;
       });
-      if (m === 'dsp') window.__dsp = a.eqOn ? 'on' : 'off';
+      if (m === 'dsp') { window.__dsp = a.eqOn ? 'on' : 'off'; window.__dspCalls.push(JSON.parse(JSON.stringify(a))); }
       if (m === 'ext.prodsp.get') return Promise.resolve({ settings: JSON.parse(JSON.stringify(ps)), ready: true, status: [] });
       if (m === 'ext.prodsp.heads') return Promise.resolve({ heads: [] });
       if (m === 'ext.prodsp.preview') { window.__calls.push('preview:' + types(a.settings)); setTimeout(() => Dsp.render(), 20); return Promise.resolve({}); }   // like the host: the stage's change redraws the panel
@@ -106,6 +106,76 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
   // (the stage's own both-channel peak at 120 Hz moves to MIKU's EQ at the first change: MIKU's cores play it)
   await moved('L', { host: 'PK120', stage: 'PK/HSC' });
   await moved('L+R', { host: 'PK1000/PK120', stage: 'HSC' });
+  // the host never stores a soloed band's moment (MIKU's EQ off): replay every 'dsp' call the page made through the Mac
+  // host's own handling (mac/app/main/dsp-trial.js; Windows MainForm.cs does the same), saving after each one, as a
+  // save timer that fires while the button is held would
+  const trialJs = path.join(root, '..', '..', 'mac', 'app', 'main', 'dsp-trial.js');
+  if (fs.existsSync(trialJs)) {
+    const { DspTrial } = require(trialJs), calls = await page.evaluate(() => window.__dspCalls.splice(0));
+    const t = new DspTrial(), S = { dsp: { enabled: true, eqOn: true } };
+    let stored = 0, offStored = 0, previews = 0;
+    for (const a of calls) {
+      if (a.preview) previews++;
+      t.apply(S, a, { enabled: false, eqOn: false });
+      const f = JSON.parse(JSON.stringify(t.forSave(S)));
+      stored++; if (!f.dsp.eqOn || 'preview' in f.dsp) offStored++;
+    }
+    const ok = previews > 0 && offStored === 0 && S.dsp.eqOn === true && !t.kept;
+    if (!ok) bad++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} the host saves only the real EQ while a band is soloed: ${calls.length} calls, ${previews} previews, ${offStored} of ${stored} saves stored EQ off`);
+  }
+  // presets, 全部歸零 and the text carry the stage's bands and linear phase (the same EQ)
+  const stage = () => page.evaluate(() => window.__calls.filter(x => x.startsWith('set:')).slice(-1)[0] || '');
+  const sendWait = () => page.waitForTimeout(250);
+  await page.evaluate(() => { window.__calls = []; MikuExt.dsp.prodsp.eqApply({ bands: [{ on: true, type: 'NOTCH', ch: 'M', fc: 1000, gain: 0, q: 5 }, { on: true, type: 'PK', ch: 'L', fc: 3000, gain: -2, q: 2 }], linearPhase: true }, Dsp.cfg); Dsp.render(); });
+  await sendWait();
+  page.once('dialog', d => d.accept('T1'));
+  await page.evaluate(() => [...document.querySelectorAll('.dsp-card[data-key="eq"] .dsp-actions button')].find(b => b.textContent.includes('儲存預設')).click());
+  await page.waitForTimeout(200);
+  const pre = await page.evaluate(() => (App.settings.presets || []).find(p => p.name === 'T1'));
+  const preOk = !!pre && pre.ext && pre.ext.prodsp && pre.ext.prodsp.linearPhase === true && pre.ext.prodsp.bands.map(b => b.type + b.ch).join('/') === 'NOTCHM/PKL';
+  if (!preOk) bad++;
+  console.log(`${preOk ? 'ok  ' : 'FAIL'} 儲存預設 keeps the stage's bands and linear phase: ${JSON.stringify(pre && pre.ext)}`);
+  const chip = name => page.evaluate(n => [...document.querySelectorAll('.dsp-presets .chip')].find(c => c.dataset.name === n).click(), name);
+  const builtin = await page.evaluate(() => document.querySelector('.dsp-presets .chip').dataset.name);
+  await page.evaluate(() => { window.__calls = []; }); await chip(builtin); await sendWait();
+  const b1 = await stage(), lp1 = await page.evaluate(() => MikuExt.dsp.prodsp.eqState().linearPhase);
+  await page.evaluate(() => { window.__calls = []; }); await chip('T1'); await sendWait();
+  const b2 = await stage(), r2 = await page.evaluate(() => ({ lp: MikuExt.dsp.prodsp.eqState().linearPhase, host: Dsp.cfg.bands.map(b => b.type + b.fc).join('/') }));
+  const loadOk = b1 === 'set:' && lp1 === true && b2 === 'set:NOTCH/PK' && r2.lp === true && r2.host === 'PK1000/PK120';
+  if (!loadOk) bad++;
+  console.log(`${loadOk ? 'ok  ' : 'FAIL'} a built-in preset clears the stage's bands (${b1}, linear phase kept: ${lp1}); ★T1 brings them back (${b2}, ${r2.host}, linear phase ${r2.lp})`);
+  // the text: MIKU's bands, then the stage's where the format can say them; what it cannot is listed
+  await page.evaluate(() => [...document.querySelectorAll('.dsp-card[data-key="eq"] .dsp-actions button')].find(b => b.textContent.includes('匯入')).click());
+  await page.waitForTimeout(200);
+  const io = await page.evaluate(() => ({ text: document.querySelector('.popover textarea, textarea.inp').value, left: (document.querySelector('.dsp-io-left') || {}).textContent || '' }));
+  const ioOk = /Channel: L\nFilter \d+: ON PK Fc 3000 Hz Gain -2\.0 dB/.test(io.text) && /Channel: all/.test(io.text) && !/NO Fc/.test(io.text) && /M \/ S/.test(io.left) && /線性相位/.test(io.left);
+  if (!ioOk) bad++;
+  console.log(`${ioOk ? 'ok  ' : 'FAIL'} 匯出: the stage's L band as Channel: L, the M notch and linear phase listed as left out (${io.left.trim()})`);
+  await page.evaluate(() => { window.__calls = []; const ta = document.querySelector('textarea.inp'); ta.value = 'Preamp: -3.0 dB\nFilter 1: ON PK Fc 500 Hz Gain 2.0 dB Q 1.00\nChannel: R\nFilter 2: ON NO Fc 1000 Hz Q 5.00\nChannel: all';
+    [...ta.parentElement.querySelectorAll('button')].find(b => b.textContent === '套用').click(); });
+  await sendWait();
+  const im = await page.evaluate(() => ({ host: Dsp.cfg.bands.map(b => b.type + b.fc).join('/'), st: MikuExt.dsp.prodsp.eqState().bands.map(b => b.type + b.ch + b.fc).join('/') }));
+  const imOk = im.host === 'PK500' && im.st === 'NOTCHR1000';
+  if (!imOk) bad++;
+  console.log(`${imOk ? 'ok  ' : 'FAIL'} 匯入: each band where it can play (MIKU ${im.host}, stage ${im.st})`);
+  // 基礎 → 全部歸零: the stage's bands go too, and 復原 brings everything back
+  await page.evaluate(() => { MikuExt.dsp.prodsp.eqApply({ bands: [{ on: true, type: 'NOTCH', ch: 'M', fc: 1000, gain: 0, q: 5 }] }, Dsp.cfg); Dsp.cfg.bands = [{ on: true, type: 'PK', fc: 500, gain: 4, q: 1 }]; Dsp.setEqView('basic'); Dsp.render(); });
+  await sendWait();
+  const more = await page.evaluate(() => !!document.querySelector('.geq-more'));
+  await page.evaluate(() => { window.__calls = []; [...document.querySelectorAll('.dsp-card[data-key="eq"] .dsp-actions button')].find(b => b.textContent === '全部歸零').click(); });
+  await sendWait();
+  const z = await page.evaluate(() => ({ flat: Dsp.cfg.bands.length === 15 && Dsp.cfg.bands.every(b => !b.gain), undo: !!document.querySelector('.geq-note') }));
+  const zs = await stage();
+  await page.evaluate(() => { window.__calls = []; [...document.querySelectorAll('.geq-note button')].find(b => b.textContent === '復原').click(); });
+  await sendWait();
+  const u = await page.evaluate(() => ({ host: Dsp.cfg.bands.map(b => b.type + b.fc + ':' + b.gain).join('/'), lp: MikuExt.dsp.prodsp.eqState().linearPhase }));
+  const us = await stage();
+  const zOk = more && z.flat && z.undo && zs === 'set:' && us === 'set:NOTCH' && u.host === 'PK500:4' && u.lp === true;
+  if (!zOk) bad++;
+  console.log(`${zOk ? 'ok  ' : 'FAIL'} 基礎 全部歸零 clears the stage's bands too (${zs || '(not sent)'}${more ? ', hint shown' : ', no hint'}), 復原 brings them back (${us}, ${u.host}, linear phase ${u.lp})`);
+  await page.evaluate(() => { Dsp.setEqView('adv'); Dsp.render(); });
+  await page.waitForTimeout(300);
   // the card's switch is the bands' switch
   await page.evaluate(() => { window.__calls = []; document.querySelector('.dsp-card[data-key="eq"] h3 .switch').click(); });
   await page.waitForTimeout(300);
