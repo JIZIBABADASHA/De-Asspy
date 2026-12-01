@@ -157,6 +157,7 @@ class ProDspWasm {
     this.kid = 0;           // the applied builder kernel's id (0: none)
     this.kerr = '';         // why the builder made none
     this.pend = null;       // { id, src, ptr, off, error }: a kernel being copied in
+    this.want = 0;          // the kernel the newest settings asked the builder for (expect); 0: any
     this.last = [{}, []];   // the newest settings, host EQ
     this._view();
   }
@@ -180,12 +181,22 @@ class ProDspWasm {
   // next process() calls; a newer one replaces one still being taken in.
   setKernel(id, blob, error) {
     this.staged = true;
+    if (this.want && +id !== this.want) return;   // built for settings that have changed since: never taken
     if (this.pend && this.pend.ptr) this.x.prodsp_free(this.pend.ptr);
     this.pend = null;
     if (!blob || !blob.byteLength) { this.kid = 0; this.kerr = error || ''; this._apply(null); return; }
     this.pend = { id: +id || 1, src: new Uint8Array(blob), ptr: 0, off: 0, error: error || '' };
   }
   get kernelPending() { return !!this.pend; }
+  // the builder was asked for kernel `id` (the newest settings need it): a kernel for older settings, arriving or
+  // still being copied in, is dropped, and the kernel in use stays until this one is complete
+  expect(id) {
+    this.want = +id || 0;
+    if (this.pend && this.want && this.pend.id !== this.want) {
+      if (this.pend.ptr) this.x.prodsp_free(this.pend.ptr);
+      this.pend = null;
+    }
+  }
   // why the builder made no kernel, while the settings want one ('' otherwise)
   get kernelError() { return this.wants ? this.kerr : ''; }
   _apply(kernel) {   // configure with the newest settings and the applied (or a new) builder kernel
