@@ -5,6 +5,7 @@
   const TR = {
     en: {
       '線性相位 EQ': 'Linear-phase EQ', '分聲道 EQ': 'Per-channel EQ', 'IR 摺積': 'IR convolution', '多頻段壓縮': 'Multiband compressor',
+      '線性相位': 'Linear phase', '不改變相位，但聲音會晚約 {0} ms 出來。分聲道、陷波這些頻段仍是一般的（最小相位）。': 'No phase change, but the sound comes about {0} ms later. Per-channel, notch and similar bands stay ordinary (minimum phase).',
       '把上面參數等化器的曲線改用線性相位 FIR 執行：不改變相位，但聲音會晚一點出來（約 {0} ms）。': 'Runs the parametric EQ above as a linear-phase FIR: no phase change, but the sound comes a little later (about {0} ms).',
       '每一段只作用在一個聲道：左、右、中央（M）或兩側（S）。': 'Each band works on one channel only: left, right, mid (M) or side (S).',
       '新增頻段': 'Add band', '匯入 REW / Equalizer APO': 'Import REW / Equalizer APO', '刪除': 'Remove',
@@ -90,6 +91,7 @@
     },
     'zh-Hans': {
       '線性相位 EQ': '线性相位 EQ', '分聲道 EQ': '分声道 EQ', 'IR 摺積': 'IR 卷积', '多頻段壓縮': '多频段压缩',
+      '線性相位': '线性相位', '不改變相位，但聲音會晚約 {0} ms 出來。分聲道、陷波這些頻段仍是一般的（最小相位）。': '不改变相位，但声音会晚约 {0} ms 出来。分声道、陷波这些频段仍是一般的（最小相位）。',
       '把上面參數等化器的曲線改用線性相位 FIR 執行：不改變相位，但聲音會晚一點出來（約 {0} ms）。': '把上面参数均衡器的曲线改用线性相位 FIR 执行：不改变相位，但声音会晚一点出来（约 {0} ms）。',
       '每一段只作用在一個聲道：左、右、中央（M）或兩側（S）。': '每一段只作用在一个声道：左、右、中央（M）或两侧（S）。',
       '新增頻段': '新增频段', '匯入 REW / Equalizer APO': '导入 REW / Equalizer APO', '刪除': '删除',
@@ -174,6 +176,7 @@
     },
     ja: {
       '線性相位 EQ': 'リニアフェーズ EQ', '分聲道 EQ': 'チャンネル別 EQ', 'IR 摺積': 'IR 畳み込み', '多頻段壓縮': 'マルチバンドコンプ',
+      '線性相位': 'リニアフェーズ', '不改變相位，但聲音會晚約 {0} ms 出來。分聲道、陷波這些頻段仍是一般的（最小相位）。': '位相は変わりませんが、音が約 {0} ms 遅れます。チャンネル別やノッチなどのバンドは通常（最小位相）のままです。',
       '把上面參數等化器的曲線改用線性相位 FIR 執行：不改變相位，但聲音會晚一點出來（約 {0} ms）。': '上のパラメトリック EQ をリニアフェーズ FIR で処理します。位相は変わりませんが、音が少し遅れます（約 {0} ms）。',
       '每一段只作用在一個聲道：左、右、中央（M）或兩側（S）。': '各バンドは 1 つのチャンネルだけに効きます：左、右、ミッド（M）、サイド（S）。',
       '新增頻段': 'バンドを追加', '匯入 REW / Equalizer APO': 'REW / Equalizer APO から読み込む', '刪除': '削除',
@@ -307,6 +310,9 @@
       const pvBegin = settings => { pv = true; clearTimeout(timer); return api.rpc('preview', { settings }).catch(e => console.error('[prodsp]', e)); };
       const pvEnd = () => { if (!pv) return; pv = false; return api.rpc('set', { settings: s }).catch(e => console.error('[prodsp]', e)); };
       const rate = () => (App.state.signal && App.state.signal.outputRate) || 48000;
+      // a band only this stage can play (MIKU's own EQ: both channels; peak, shelves, 12 dB/oct pass filters)
+      const stageOnly = b => (b.ch && b.ch !== 'LR') || !['PK', 'LSC', 'HSC', 'LP', 'HP'].includes(b.type) || ((b.type === 'LP' || b.type === 'HP') && (b.slope || 12) !== 12);
+      let union = null;   // MIKU's EQ card's list (eq())
       // the linear-phase FIR's delay (native/prodsp_math.h linearPhaseTaps: a power of two, at least a third of a second)
       const activeBands = () => s.bandsOn === false ? 0 : s.bands.filter(b => b.on && (b.gain || ['LP', 'HP', 'NOTCH', 'BP'].includes(b.type))).length;
       // MIKU's EQ has something for the linear-phase FIR to run
@@ -318,13 +324,60 @@
           if (!s || !s.on) return [];
           const r = [], n = activeBands();
           // a v2 panel: each step opens its card
-          const v2 = typeof Dsp !== 'undefined' && Dsp.v >= 2, step = (key, text) => r.push(v2 ? { key: 'prodsp.' + key, text: 'De-Asspy：' + text } : text);
+          const v2 = typeof Dsp !== 'undefined' && Dsp.v >= 2, v3 = v2 && Dsp.v >= 3;
+          // (v3: the EQ tools live in MIKU's EQ card, so their steps open that)
+          const step = (key, text) => r.push(v2 ? { key: v3 && (key === 'lp' || key === 'bands') ? 'eq' : 'prodsp.' + key, text: 'De-Asspy：' + text } : text);
           if (s.linearPhase && hostEqLive()) step('lp', T('線性相位 EQ'));
           if (n) step('bands', T`EQ · ${n} 段`);
           if (s.ir.on && s.ir.path) step('ir', T('IR 摺積'));
           if (s.space && s.space.on) step('space', T('虛擬喇叭'));
           if (s.comp.on) step('comp', T('多頻段壓縮'));
           return r;
+        },
+        /* MIKU's EQ card, 進階 (Dsp.v 3): MIKU's bands and this module's per-channel bands as one list. A band MIKU's own
+         * EQ can play (both channels; peak, shelves, 12 dB/oct pass filters) stays in MIKU's bands, so every playback
+         * core runs it as before; the rest (one channel, M / S, notch, band-pass, tilt, steeper slopes) runs in this
+         * stage. The card's switch is the switch of both. Linear phase is a choice in the card. */
+        eq(ui) {
+          if (!s || !window.DeAsspyEq) return null;
+          const cfg = ui.cfg;
+          const plain = b => ({ on: b.on !== false, type: b.type, fc: +b.fc, gain: +b.gain || 0, q: +b.q || 0.707 });
+          const own = b => ({ on: b.on !== false, type: b.type, ch: b.ch || 'LR', fc: +b.fc, gain: +b.gain || 0, q: +b.q || 0.707, slope: b.slope || 12 });
+          const key = () => JSON.stringify([cfg.bands.map(plain), s.bands.map(own)]);
+          // the list keeps its order (and the chosen band) while bands move between the two
+          if (!union || union.key !== key()) union = { bands: [...cfg.bands.map(b => ({ ...plain(b), type: String(b.type || 'PK').toUpperCase().replace(/^LS$/, 'LSC').replace(/^HS$/, 'HSC'), ch: 'LR', slope: 12 })), ...s.bands.map(own)] };
+          const u = union;
+          u.bandsB = s.bandsB || []; u.abSlot = s.abSlot === 'B' ? 'B' : 'A';
+          const write = () => {
+            const st = u.bands.filter(stageOnly).map(own);
+            if (st.length && !s.bands.length) s.on = true;
+            cfg.bands = u.bands.filter(b => !stageOnly(b)).map(plain);
+            s.bands = st; s.bandsB = u.bandsB; s.abSlot = u.abSlot; s.bandsOn = !!cfg.eqOn;
+            cfg.presetName = '';
+            union.key = key();
+          };
+          const on = () => { if (!cfg.eqOn) { cfg.eqOn = true; cfg.enabled = true; s.bandsOn = true; } };
+          const importUnion = async () => {
+            try {
+              const r = await api.rpc('pickText'); if (!r || !r.text) return;
+              const bands = parseFilters(r.text);
+              if (!bands.length) return toast(T('沒有找到濾波器'));
+              u.bands = bands; write(); on(); ui.push(); send(); ui.render();
+              toast(T`已匯入 ${bands.length} 段`);
+            } catch (e) { console.error('[prodsp]', e); }
+          };
+          const node = DeAsspyEq.editor({
+            s: u, T, slide: ui.slide, sw: ui.sw, rate, importText: importUnion, noImport: true,   // (MIKU's card has 匯入 / 匯出)
+            set: (fn, redraw) => { fn(u); write(); on(); ui.push(); send(); if (redraw) ui.render(); },
+            live: () => { write(); ui.edited(); send(); },
+            // 單獨聽: MIKU's own EQ steps aside too, so only the one band's range is heard
+            preview: settings => { Host.call('dsp', { ...cfg, eqOn: false }); return pvBegin({ ...s, ...settings, ir: s.ir, space: s.space, comp: s.comp }); },
+            restore: () => { const r = pvEnd(); Host.call('dsp', cfg); return r; },
+          });
+          const lpSw = v => { s.linearPhase = v; if (v) s.on = true; send(); ui.render(); };
+          const lp = h('div', { class: 'dsp-row dsp-opt' }, h('div', { class: 'dsp-opt-t' }, h('span', { class: 'dsp-opt-n' }, T('線性相位')),
+            h('small', { class: 'muted' }, T`不改變相位，但聲音會晚約 ${lpMs()} ms 出來。分聲道、陷波這些頻段仍是一般的（最小相位）。`)), ui.sw(!!s.linearPhase, lpSw));
+          return h('div', { class: 'prodsp-eq' }, node, lp);
         },
         draw(box, ui) {
           if (!(window.DeAsspyEq && DeAsspyEq.holding())) pvEnd();
@@ -349,7 +402,7 @@
               toast(T`已匯入 ${bands.length} 段`);
             } catch (e) { console.error('[prodsp]', e); }
           };
-          const bandKids = [window.DeAsspyEq ? DeAsspyEq.editor({
+          const bandKids = ui.v >= 3 ? [] : [window.DeAsspyEq ? DeAsspyEq.editor({
             s, T, slide: ui.slide, sw: ui.sw, set, live: send, rate, importText,
             preview: pvBegin, restore: pvEnd,
           }) : h('div', { class: 'dsp-hint' }, 'prodsp-eq.js')];
@@ -419,11 +472,17 @@
           const why = x => !ready ? T('De-Asspy 核心沒有載入。') : !s.on ? T('De-Asspy 總開關關著。') : x || '';
           const eqLive = hostEqLive(), n = activeBands(), irName = s.ir.path ? s.ir.path.split(/[\\/]/).pop() : '';
           const headName = ((heads.find(x => x.id === sp.head) || {}).name) || sp.head;
-          box.append(ui.card(on && s.linearPhase && eqLive, T('線性相位 EQ'), ui.sw(s.linearPhase, lpSw), h('div', { class: 'dsp-hint', style: { marginTop: 0 } }, lpText),
-            { key: 'prodsp.lp', summary: T`延遲約 ${lpMs()} ms`, idle: why(eqLive ? '' : T('上面的參數等化器關著或沒有頻段，線性相位沒有東西可做。')) }));
-          box.append(ui.card(on && s.bandsOn !== false && n > 0, 'EQ', ui.sw(s.bandsOn !== false, v => set(x => { x.bandsOn = v; if (v) x.on = true; }, true)),
-            h('div', { class: 'dsp-hint', style: { marginTop: 0 } }, T('每一段可以作用在兩聲道、單一聲道、中央（M）或兩側（S），各有自己的顏色和曲線。')), ...bandKids,
-            { key: 'prodsp.bands', summary: n ? T`${n} 段` : '', idle: why(n ? '' : T('還沒有作用中的頻段。')) }));
+          if (ui.v >= 3) {
+            // the EQ tools are in MIKU's EQ card (eq() above); its switch is the bands' switch too
+            const eqOn = !!App.settings.dsp.eqOn;
+            if ((s.bandsOn !== false) !== eqOn) { s.bandsOn = eqOn; send(); }
+          } else {
+            box.append(ui.card(on && s.linearPhase && eqLive, T('線性相位 EQ'), ui.sw(s.linearPhase, lpSw), h('div', { class: 'dsp-hint', style: { marginTop: 0 } }, lpText),
+              { key: 'prodsp.lp', summary: T`延遲約 ${lpMs()} ms`, idle: why(eqLive ? '' : T('上面的參數等化器關著或沒有頻段，線性相位沒有東西可做。')) }));
+            box.append(ui.card(on && s.bandsOn !== false && n > 0, 'EQ', ui.sw(s.bandsOn !== false, v => set(x => { x.bandsOn = v; if (v) x.on = true; }, true)),
+              h('div', { class: 'dsp-hint', style: { marginTop: 0 } }, T('每一段可以作用在兩聲道、單一聲道、中央（M）或兩側（S），各有自己的顏色和曲線。')), ...bandKids,
+              { key: 'prodsp.bands', summary: n ? T`${n} 段` : '', idle: why(n ? '' : T('還沒有作用中的頻段。')) }));
+          }
           box.append(ui.card(on && s.ir.on && !!irName, irName ? T`IR 摺積：${irName}` : T('IR 摺積'), ui.sw(s.ir.on, v => set(x => { x.ir.on = v; if (v) x.on = true; })), ...irKids,
             { key: 'prodsp.ir', summary: T`增益 ${db(s.ir.gain)}`, idle: why(irName ? '' : T('還沒選擇 IR 檔。')) }));
           box.append(ui.card(on && sp.on, T('虛擬喇叭'), ui.sw(sp.on, v => set(x => { x.space.on = v; if (v) x.on = true; }, true)), ...spKids,

@@ -82,7 +82,7 @@
       H('div', { class: 'seg pq-ab', title: T('兩組設定，一鍵切換比較') }, ...['A', 'B'].map(k => H('button', { class: k === slot ? 'on' : '', onclick: () => { if (k !== slot) swapSet(); } }, k))),
       H('button', { class: 'btn small ghost', title: T('把目前這組複製到另一組'), onclick: () => ctx.set(x => { x.bandsB = JSON.parse(JSON.stringify(x.bands)); }, true) }, slot === 'A' ? T('複製到 B') : T('複製到 A')),
       H('span', { class: 'grow' }),
-      H('button', { class: 'btn small ghost', onclick: () => ctx.importText() }, T('匯入 REW / Equalizer APO'))));
+      ctx.noImport ? null : H('button', { class: 'btn small ghost', onclick: () => ctx.importText() }, T('匯入 REW / Equalizer APO'))));
 
     /* ── the graph ── */
     const cv = H('canvas'), graph = H('div', { class: 'pq-graph' }, cv);
