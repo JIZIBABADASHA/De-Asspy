@@ -9,6 +9,7 @@ const defaults = () => ({
   on: true,
   bands: [],                 // { on, type: PK|LSC|HSC|LP|HP, ch: L|R|M|S, fc, gain, q }
   bandsOn: true,             // the bands' own switch (off: kept, not run)
+  bandsB: [], abSlot: 'A',   // the other set (A / B), kept, not run
   linearPhase: false,        // MIKU's EQ as a linear-phase FIR (the stage takes it over)
   ir: { on: false, path: '', gain: 0 },
   comp: { on: false, lo: 200, hi: 3000, attack: 10, release: 150,
@@ -31,13 +32,16 @@ function clean(s) {
   const d = defaults(), o = s && typeof s === 'object' ? s : {};
   const num = (v, lo, hi, def) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def);
   const pick = (v, list, def) => (list.includes(v) ? v : def);
-  return {
-    on: o.on !== false,
-    bands: (Array.isArray(o.bands) ? o.bands : []).slice(0, 32).map(b => ({
+  const cleanBands = list => (Array.isArray(list) ? list : []).slice(0, 32).map(b => ({
       on: b && b.on !== false, type: pick(b && b.type, ['PK', 'LSC', 'HSC', 'LP', 'HP', 'NOTCH', 'BP', 'TILT'], 'PK'), ch: pick(b && b.ch, ['L', 'R', 'LR', 'M', 'S'], 'L'),
       fc: num(b && b.fc, 10, 24000, 1000), gain: num(b && b.gain, -30, 30, 0), q: num(b && b.q, 0.05, 40, 0.707),
       slope: Math.round(num(b && b.slope, 6, 96, 12) / 6) * 6,
-    })),
+    }));
+  return {
+    on: o.on !== false,
+    bands: cleanBands(o.bands),
+    bandsB: cleanBands(o.bandsB),
+    abSlot: o.abSlot === 'B' ? 'B' : 'A',
     bandsOn: o.bandsOn !== false,
     linearPhase: !!o.linearPhase,
     ir: { on: !!(o.ir && o.ir.on), path: o.ir && typeof o.ir.path === 'string' ? o.ir.path : '', gain: num(o.ir && o.ir.gain, -24, 12, 0) },
@@ -151,7 +155,7 @@ module.exports = {
       const s = settings;
       if (!s.on) return null;
       const parts = [], n = !s.bandsOn ? 0 : s.bands.filter(b => b.on && (b.gain || ['LP', 'HP', 'NOTCH', 'BP'].includes(b.type))).length;
-      if (n) parts.push(`分聲道 EQ · ${n} 段`);
+      if (n) parts.push(`專業 EQ · ${n} 段`);
       if (s.linearPhase) parts.push('線性相位 EQ');
       if (s.ir.on && s.ir.path) parts.push('IR · ' + path.basename(s.ir.path));
       if (s.comp.on) parts.push('多頻段壓縮');

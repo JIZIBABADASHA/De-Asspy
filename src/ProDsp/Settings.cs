@@ -10,6 +10,9 @@ public sealed class ProSettings
     public List<ProBand> Bands { get; set; } = new();
     /// <summary>The per-channel bands' own switch (off: kept, not run).</summary>
     public bool BandsOn { get; set; } = true;
+    /// <summary>The other set (A / B): kept, not run; AbSlot names the one in Bands.</summary>
+    public List<ProBand> BandsB { get; set; } = new();
+    public string AbSlot { get; set; } = "A";
     /// <summary>MIKU's own EQ as a linear-phase FIR (the stage takes it over).</summary>
     public bool LinearPhase { get; set; }
     public IrSettings Ir { get; set; } = new();
