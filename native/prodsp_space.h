@@ -195,7 +195,7 @@ inline std::shared_ptr<Prepared> prepare(const HrtfSet &s, double rate) {
             int best = 0; double bv = -1e300;
             for (int k = -lim; k <= lim; ++k) { const double v = cr[size_t((k + N) % N)]; if (v > bv) { bv = v; best = k; } }
             double frac = 0;
-            { const double a = cr[size_t((best - 1 + N) % N)], c = cr[size_t((best + 1) % N)], den = a - 2 * bv + c; if (den < 0) frac = 0.5 * (a - c) / den; }
+            { const double a = cr[size_t((best - 1 + N) % N)], c = cr[size_t((best + 1 + N) % N)], den = a - 2 * bv + c; if (den < 0) frac = 0.5 * (a - c) / den; }
             const double itd = (best + frac) / up * rate / s.rate;   // frames at the stream's rate; positive: the right ear later
             p->onset[size_t(d) * 2] = -itd / 2; p->onset[size_t(d) * 2 + 1] = itd / 2;
         }
