@@ -46,6 +46,7 @@
       '最適合你的是：{0}': 'Your best match: {0}',
       '套用': 'Apply',
       '還原': 'Undo',
+      '換歌或換輸出了，已還原原本的設定': 'The song or output changed, so your previous settings are back',
       '取消': 'Cancel',
       'iPhone 掃描頭型（進階）': 'Scan your head with an iPhone (advanced)',
       '1. 用有 Face ID 的 iPhone 和 3D 掃描 App 掃你的頭和兩邊耳朵，匯出 3D 網格（OBJ 或 STL）。耳朵的細節要清楚。': '1. With a Face ID iPhone and a 3D scanning app, scan your head and both ears and export a 3D mesh (OBJ or STL). The ears need clear detail.',
@@ -97,6 +98,7 @@
       '最適合你的是：{0}': '最适合你的是：{0}',
       '套用': '应用',
       '還原': '还原',
+      '換歌或換輸出了，已還原原本的設定': '换歌或换输出了，已还原原本的设置',
       '取消': '取消',
       'iPhone 掃描頭型（進階）': 'iPhone 扫描头型（进阶）',
       '1. 用有 Face ID 的 iPhone 和 3D 掃描 App 掃你的頭和兩邊耳朵，匯出 3D 網格（OBJ 或 STL）。耳朵的細節要清楚。': '1. 用有 Face ID 的 iPhone 和 3D 扫描 App 扫你的头和两边耳朵，导出 3D 网格（OBJ 或 STL）。耳朵的细节要清楚。',
@@ -148,6 +150,7 @@
       '最適合你的是：{0}': 'あなたに合うのは：{0}',
       '套用': '適用',
       '還原': '元に戻す',
+      '換歌或換輸出了，已還原原本的設定': '曲か出力が変わったので、元の設定に戻しました',
       '取消': 'キャンセル',
       'iPhone 掃描頭型（進階）': 'iPhone で頭部をスキャン（上級）',
       '1. 用有 Face ID 的 iPhone 和 3D 掃描 App 掃你的頭和兩邊耳朵，匯出 3D 網格（OBJ 或 STL）。耳朵的細節要清楚。': '1. Face ID 搭載の iPhone と 3D スキャンアプリで頭と両耳をスキャンし、3D メッシュ（OBJ か STL）を書き出します。耳の細部がはっきり写るように。',
@@ -358,8 +361,14 @@
         const body = h('div', { class: 'prodsp-pick' }), foot = h('div', { class: 'prodsp-pick-foot' });
         const d = dialog(T('挑一個最像在你面前的頭型'), [h('p', { class: 'muted' }, T('播放一首熟悉、人聲清楚的歌，戴上耳機。每一回合切換 A 和 B 聽聽看，選人聲比較像在你面前、在頭外面、聽起來自然的那個。')), body], [foot]);
         const restore = () => api.rpc('set', { settings: orig }).catch(e => console.error('[prodsp]', e));
+        // a new song or another output ends the test: the candidates were heard on this song, on this device
+        const where = () => [App.state && App.state.trackId, App.settings.deviceId, App.settings.outputMode].join('|');
+        const at = where(), offs = [];
+        const moved = () => { if (!done && where() !== at) { finish(null); toast(T('換歌或換輸出了，已還原原本的設定')); } };
+        offs.push(Host.on('state', moved), Host.on('settings', moved), Host.on('devicesChanged', () => { if (!done) { finish(null); toast(T('換歌或換輸出了，已還原原本的設定')); } }));
         const finish = applyId => {
-          done = true; d.close();
+          if (done) return;
+          done = true; d.close(); offs.forEach(f => f());
           if (applyId) { s = { ...orig, on: true, space: { ...orig.space, on: true, head: applyId } }; send(); } else { s = orig; restore(); }
           redrawPanel();
         };
