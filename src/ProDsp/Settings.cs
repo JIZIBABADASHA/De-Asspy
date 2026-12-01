@@ -8,6 +8,8 @@ public sealed class ProSettings
     public bool On { get; set; } = true;
     /// <summary>Bands on one channel or mid / side (Ch: L, R, M, S).</summary>
     public List<ProBand> Bands { get; set; } = new();
+    /// <summary>The per-channel bands' own switch (off: kept, not run).</summary>
+    public bool BandsOn { get; set; } = true;
     /// <summary>MIKU's own EQ as a linear-phase FIR (the stage takes it over).</summary>
     public bool LinearPhase { get; set; }
     public IrSettings Ir { get; set; } = new();

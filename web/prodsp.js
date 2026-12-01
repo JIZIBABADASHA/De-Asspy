@@ -15,6 +15,17 @@
       '自動防削波': 'Automatic clipping protection', '延遲 {0} ms': 'Delay {0} ms', '頻率': 'Frequency', '類型': 'Type', '聲道': 'Channel',
       '分聲道 EQ · {0} 段': 'Per-channel EQ · {0} bands', '沒有找到濾波器': 'No filters found', '已匯入 {0} 段': 'Imported {0} bands',
       '虛擬喇叭': 'Virtual speakers',
+      '延遲 {0} ms（播放時間和歌詞已扣除）': 'Delay {0} ms (taken off the playback time and lyrics)',
+      'De-Asspy 核心沒有載入。': 'The De-Asspy core is not loaded.',
+      'De-Asspy 總開關關著。': 'De-Asspy is switched off.',
+      '延遲約 {0} ms': 'About {0} ms delay',
+      '上面的參數等化器關著或沒有頻段，線性相位沒有東西可做。': 'The parametric EQ above is off or has no bands, so there is nothing to run in linear phase.',
+      '{0} 段': '{0} bands',
+      '還沒有作用中的頻段。': 'No band is active yet.',
+      'IR 摺積：{0}': 'IR convolution: {0}',
+      '增益 {0}': 'Gain {0}',
+      '還沒選擇 IR 檔。': 'No IR file chosen yet.',
+      'De-Asspy 的處理讓聲音變大時，自動壓低以免削波。': 'When De-Asspy makes the sound louder, it is lowered automatically so it does not clip.',
       '戴耳機時，讓聲音像從你面前的兩支喇叭傳來：空間變大，人聲仍在正中央、音色不變。': 'On headphones, the sound comes from two speakers in front of you: more space, the voice stays centred and the tone unchanged.',
       '頭型': 'Head',
       '幫我挑': 'Pick for me',
@@ -67,6 +78,17 @@
       '自動防削波': '自动防削波', '延遲 {0} ms': '延迟 {0} ms', '頻率': '频率', '類型': '类型', '聲道': '声道',
       '分聲道 EQ · {0} 段': '分声道 EQ · {0} 段', '沒有找到濾波器': '没有找到滤波器', '已匯入 {0} 段': '已导入 {0} 段',
       '虛擬喇叭': '虚拟音箱',
+      '延遲 {0} ms（播放時間和歌詞已扣除）': '延迟 {0} ms（播放时间和歌词已扣除）',
+      'De-Asspy 核心沒有載入。': 'De-Asspy 核心没有加载。',
+      'De-Asspy 總開關關著。': 'De-Asspy 总开关关着。',
+      '延遲約 {0} ms': '延迟约 {0} ms',
+      '上面的參數等化器關著或沒有頻段，線性相位沒有東西可做。': '上面的参数均衡器关着或没有频段，线性相位没有东西可做。',
+      '{0} 段': '{0} 段',
+      '還沒有作用中的頻段。': '还没有作用中的频段。',
+      'IR 摺積：{0}': 'IR 卷积：{0}',
+      '增益 {0}': '增益 {0}',
+      '還沒選擇 IR 檔。': '还没选择 IR 文件。',
+      'De-Asspy 的處理讓聲音變大時，自動壓低以免削波。': 'De-Asspy 的处理让声音变大时，自动压低以免削波。',
       '戴耳機時，讓聲音像從你面前的兩支喇叭傳來：空間變大，人聲仍在正中央、音色不變。': '戴耳机时，让声音像从你面前的两只音箱传来：空间变大，人声仍在正中央、音色不变。',
       '頭型': '头型',
       '幫我挑': '帮我挑',
@@ -119,6 +141,17 @@
       '自動防削波': '自動クリップ防止', '延遲 {0} ms': '遅延 {0} ms', '頻率': '周波数', '類型': 'タイプ', '聲道': 'チャンネル',
       '分聲道 EQ · {0} 段': 'チャンネル別 EQ · {0} バンド', '沒有找到濾波器': 'フィルターが見つかりません', '已匯入 {0} 段': '{0} バンドを読み込みました',
       '虛擬喇叭': 'バーチャルスピーカー',
+      '延遲 {0} ms（播放時間和歌詞已扣除）': '遅延 {0} ms（再生時間と歌詞は補正済み）',
+      'De-Asspy 核心沒有載入。': 'De-Asspy のコアが読み込まれていません。',
+      'De-Asspy 總開關關著。': 'De-Asspy がオフです。',
+      '延遲約 {0} ms': '遅延 約 {0} ms',
+      '上面的參數等化器關著或沒有頻段，線性相位沒有東西可做。': '上のパラメトリック EQ がオフかバンドがないため、リニアフェーズで処理するものがありません。',
+      '{0} 段': '{0} バンド',
+      '還沒有作用中的頻段。': '有効なバンドがまだありません。',
+      'IR 摺積：{0}': 'IR 畳み込み：{0}',
+      '增益 {0}': 'ゲイン {0}',
+      '還沒選擇 IR 檔。': 'IR ファイルがまだ選ばれていません。',
+      'De-Asspy 的處理讓聲音變大時，自動壓低以免削波。': 'De-Asspy の処理で音が大きくなったとき、クリップしないよう自動で下げます。',
       '戴耳機時，讓聲音像從你面前的兩支喇叭傳來：空間變大，人聲仍在正中央、音色不變。': 'ヘッドホンでも、目の前の 2 本のスピーカーから鳴っているように聞こえます。空間は広がり、ボーカルは中央のまま、音色も変わりません。',
       '頭型': '頭部',
       '幫我挑': '選んでもらう',
@@ -205,17 +238,22 @@
       const send = () => { clearTimeout(timer); timer = setTimeout(async () => { try { const r = await api.rpc('set', { settings: s }); if (r && r.status) status = r.status; } catch (e) { console.error('[prodsp]', e); } }, 60); };
       const rate = () => (App.state.signal && App.state.signal.outputRate) || 48000;
       // the linear-phase FIR's delay (native/prodsp_math.h linearPhaseTaps: a power of two, at least a third of a second)
+      const activeBands = () => s.bandsOn === false ? 0 : s.bands.filter(b => b.on && (b.gain || b.type === 'LP' || b.type === 'HP')).length;
+      // MIKU's EQ has something for the linear-phase FIR to run
+      const hostEqLive = () => { const d = App.settings.dsp; return !!(d && d.eqOn && (d.bands || []).some(b => b.on && (['LP', 'HP'].includes(String(b.type).toUpperCase()) || Math.abs(b.gain) > 1e-6))); };
       const lpMs = () => { let n = 4096; while (n < rate() / 3) n *= 2; return Math.round(1000 * (Math.min(n, 131072) / 2 + 512) / rate()); };
 
       api.dspPanel({
         active() {
           if (!s || !s.on) return [];
-          const r = [], n = s.bands.filter(b => b.on && (b.gain || b.type === 'LP' || b.type === 'HP')).length;
-          if (n) r.push(T`分聲道 EQ · ${n} 段`);
-          if (s.linearPhase) r.push(T('線性相位 EQ'));
-          if (s.ir.on && s.ir.path) r.push(T('IR 摺積'));
-          if (s.comp.on) r.push(T('多頻段壓縮'));
-          if (s.space && s.space.on) r.push(T('虛擬喇叭'));
+          const r = [], n = activeBands();
+          // a v2 panel: each step opens its card
+          const v2 = typeof Dsp !== 'undefined' && Dsp.v >= 2, step = (key, text) => r.push(v2 ? { key: 'prodsp.' + key, text: 'De-Asspy：' + text } : text);
+          if (s.linearPhase && hostEqLive()) step('lp', T('線性相位 EQ'));
+          if (n) step('bands', T`分聲道 EQ · ${n} 段`);
+          if (s.ir.on && s.ir.path) step('ir', T('IR 摺積'));
+          if (s.space && s.space.on) step('space', T('虛擬喇叭'));
+          if (s.comp.on) step('comp', T('多頻段壓縮'));
           return r;
         },
         draw(box, ui) {
@@ -228,21 +266,21 @@
           const opt = (name, desc, val, toggle) => h('div', { class: 'dsp-row dsp-opt' }, h('div', { class: 'dsp-opt-t' }, h('span', { class: 'dsp-opt-n' }, name), h('small', { class: 'muted' }, desc)), ui.sw(val, toggle));
 
           /* linear-phase EQ */
-          kids.push(opt(T('線性相位 EQ'), T`把上面參數等化器的曲線改用線性相位 FIR 執行：不改變相位，但聲音會晚一點出來（約 ${lpMs()} ms）。`, s.linearPhase, v => set(x => { x.linearPhase = v; })));
+          const lpText = T`把上面參數等化器的曲線改用線性相位 FIR 執行：不改變相位，但聲音會晚一點出來（約 ${lpMs()} ms）。`;
 
           /* per-channel bands */
-          kids.push(h('div', { class: 'dsp-sub' }, T('分聲道 EQ'), h('small', { class: 'muted' }, T('每一段只作用在一個聲道：左、右、中央（M）或兩側（S）。'))));
+          const bandKids = [];
           s.bands.forEach((b, i) => {
             const sel = (list, v, f) => { const e = h('select', { class: 'sel', onchange: () => set(x => f(x.bands[i], e.value), true) }); list.forEach(([k, n]) => e.append(h('option', { value: k, selected: k === v }, n))); return e; };
-            kids.push(h('div', { class: 'dsp-row prodsp-band' },
+            bandKids.push(h('div', { class: 'dsp-row prodsp-band' },
               ui.sw(b.on, v => set(x => { x.bands[i].on = v; })),
               sel(CHS, b.ch, (x, v) => x.ch = v), sel(TYPES, b.type, (x, v) => x.type = v),
               h('span', { class: 'grow' }), h('button', { class: 'btn small ghost', title: T('刪除'), onclick: () => set(x => { x.bands.splice(i, 1); }, true) }, T('刪除'))));
-            kids.push(ui.slide(T('頻率'), 0, 1000, 1, fToPos(b.fc), v => hz(posToF(v)), v => { s.bands[i].fc = posToF(v); send(); }));
-            if (b.type !== 'LP' && b.type !== 'HP') kids.push(ui.slide(T('增益'), -15, 15, 0.1, b.gain, db, v => { s.bands[i].gain = v; send(); }));
-            kids.push(ui.slide('Q', 0.1, 10, 0.01, b.q, v => (+v).toFixed(2), v => { s.bands[i].q = v; send(); }));
+            bandKids.push(ui.slide(T('頻率'), 0, 1000, 1, fToPos(b.fc), v => hz(posToF(v)), v => { s.bands[i].fc = posToF(v); send(); }));
+            if (b.type !== 'LP' && b.type !== 'HP') bandKids.push(ui.slide(T('增益'), -15, 15, 0.1, b.gain, db, v => { s.bands[i].gain = v; send(); }));
+            bandKids.push(ui.slide('Q', 0.1, 10, 0.01, b.q, v => (+v).toFixed(2), v => { s.bands[i].q = v; send(); }));
           });
-          kids.push(h('div', { class: 'chips', style: { margin: '6px 0 2px' } },
+          bandKids.push(h('div', { class: 'chips', style: { margin: '6px 0 2px' } },
             s.bands.length < 32 ? h('button', { class: 'chip', onclick: () => set(x => { x.bands.push({ on: true, type: 'PK', ch: 'L', fc: 1000, gain: 0, q: 1 }); }, true) }, T('新增頻段')) : null,
             h('button', { class: 'chip', onclick: async () => {
               try {
@@ -299,12 +337,39 @@
             spKids.push(h('div', { class: 'dsp-hint' }, h('a', { href: '#', onclick: e => { e.preventDefault(); scanHelp(); } }, T('用 iPhone 掃描自己的頭型？'))));
           }
 
-          kids.push(opt(T('自動防削波'), '', s.autoPreamp, v => set(x => { x.autoPreamp = v; })));
-          const head = st.latency > 0 ? h('small', { class: 'muted' }, T`延遲 ${Math.round(1000 * st.latency / rate())} ms`) : null;
-          box.append(ui.card(on, h('span', null, 'De-Asspy', ' ', head || ''), ui.sw(s.on, v => set(x => { x.on = v; if (v && !App.settings.dsp.enabled) { App.settings.dsp.enabled = true; Host.call('dsp', App.settings.dsp); } })), ...kids));
-          box.append(ui.card(on && s.ir.on, T('IR 摺積'), ui.sw(s.ir.on, v => set(x => { x.ir.on = v; if (v) x.on = true; })), ...irKids));
-          box.append(ui.card(on && sp.on, T('虛擬喇叭'), ui.sw(sp.on, v => set(x => { x.space.on = v; if (v) x.on = true; }, true)), ...spKids));
-          box.append(ui.card(on && c.on, T('多頻段壓縮'), ui.sw(c.on, v => set(x => { x.comp.on = v; if (v) x.on = true; })), ...compKids));
+          const lat = st.latency > 0 ? Math.round(1000 * st.latency / rate()) : 0;
+          const masterSw = ui.sw(s.on, v => set(x => { x.on = v; if (v && !App.settings.dsp.enabled) { App.settings.dsp.enabled = true; Host.call('dsp', App.settings.dsp); } }));
+          const lpSw = v => set(x => { x.linearPhase = v; if (v) x.on = true; });
+          if (!(ui.v >= 2)) {
+            // an older MIKU: one De-Asspy card with the EQ tools in it
+            kids.push(opt(T('線性相位 EQ'), lpText, s.linearPhase, lpSw));
+            kids.push(h('div', { class: 'dsp-sub' }, T('分聲道 EQ'), h('small', { class: 'muted' }, T('每一段只作用在一個聲道：左、右、中央（M）或兩側（S）。'))), ...bandKids);
+            kids.push(opt(T('自動防削波'), '', s.autoPreamp, v => set(x => { x.autoPreamp = v; })));
+            box.append(ui.card(on, h('span', null, 'De-Asspy', ' ', lat ? h('small', { class: 'muted' }, T`延遲 ${lat} ms`) : ''), masterSw, ...kids));
+            box.append(ui.card(on && s.ir.on, T('IR 摺積'), ui.sw(s.ir.on, v => set(x => { x.ir.on = v; if (v) x.on = true; })), ...irKids));
+            box.append(ui.card(on && sp.on, T('虛擬喇叭'), ui.sw(sp.on, v => set(x => { x.space.on = v; if (v) x.on = true; }, true)), ...spKids));
+            box.append(ui.card(on && c.on, T('多頻段壓縮'), ui.sw(c.on, v => set(x => { x.comp.on = v; if (v) x.on = true; })), ...compKids));
+            return;
+          }
+          /* a group of its own: the module's switch on its head, a card per tool, each saying whether it changes the sound */
+          box.append(ui.head('De-Asspy', lat ? T`延遲 ${lat} ms（播放時間和歌詞已扣除）` : '', masterSw));
+          kids.forEach(k => box.append(k));   // an error from the stage
+          const why = x => !ready ? T('De-Asspy 核心沒有載入。') : !s.on ? T('De-Asspy 總開關關著。') : x || '';
+          const eqLive = hostEqLive(), n = activeBands(), irName = s.ir.path ? s.ir.path.split(/[\\/]/).pop() : '';
+          const headName = ((heads.find(x => x.id === sp.head) || {}).name) || sp.head;
+          box.append(ui.card(on && s.linearPhase && eqLive, T('線性相位 EQ'), ui.sw(s.linearPhase, lpSw), h('div', { class: 'dsp-hint', style: { marginTop: 0 } }, lpText),
+            { key: 'prodsp.lp', summary: T`延遲約 ${lpMs()} ms`, idle: why(eqLive ? '' : T('上面的參數等化器關著或沒有頻段，線性相位沒有東西可做。')) }));
+          box.append(ui.card(on && s.bandsOn !== false && n > 0, T('分聲道 EQ'), ui.sw(s.bandsOn !== false, v => set(x => { x.bandsOn = v; if (v) x.on = true; }, true)),
+            h('div', { class: 'dsp-hint', style: { marginTop: 0 } }, T('每一段只作用在一個聲道：左、右、中央（M）或兩側（S）。')), ...bandKids,
+            { key: 'prodsp.bands', summary: n ? T`${n} 段` : '', idle: why(n ? '' : T('還沒有作用中的頻段。')) }));
+          box.append(ui.card(on && s.ir.on && !!irName, irName ? T`IR 摺積：${irName}` : T('IR 摺積'), ui.sw(s.ir.on, v => set(x => { x.ir.on = v; if (v) x.on = true; })), ...irKids,
+            { key: 'prodsp.ir', summary: T`增益 ${db(s.ir.gain)}`, idle: why(irName ? '' : T('還沒選擇 IR 檔。')) }));
+          box.append(ui.card(on && sp.on, T('虛擬喇叭'), ui.sw(sp.on, v => set(x => { x.space.on = v; if (v) x.on = true; }, true)), ...spKids,
+            { key: 'prodsp.space', summary: `${headName} · ±${Math.round(sp.angle)}° · ${T('空間感')} ${Math.round(sp.amount * 100)}%`, idle: why('') }));
+          box.append(ui.card(on && c.on, T('多頻段壓縮'), ui.sw(c.on, v => set(x => { x.comp.on = v; if (v) x.on = true; })), ...compKids,
+            { key: 'prodsp.comp', summary: `${hz(c.lo)} / ${hz(c.hi)}`, idle: why('') }));
+          box.append(h('div', { class: 'dsp-row dsp-opt prodsp-auto' }, h('div', { class: 'dsp-opt-t' }, h('span', { class: 'dsp-opt-n' }, T('自動防削波')),
+            h('small', { class: 'muted' }, T('De-Asspy 的處理讓聲音變大時，自動壓低以免削波。'))), ui.sw(s.autoPreamp, v => set(x => { x.autoPreamp = v; }))));
         },
       });
 

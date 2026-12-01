@@ -40,6 +40,7 @@ public sealed class ProDspExtension : IMikuExtension, IDspStageProvider
                                            Path = s.On && sp.On ? HeadPath(sp.Head) ?? "" : "" };
             var o = JsonSerializer.SerializeToNode(s, Json)!.AsObject();
             o["space"] = JsonSerializer.SerializeToNode(copy, Json);
+            if (!s.BandsOn) o["bands"] = new System.Text.Json.Nodes.JsonArray();
             return o.ToJsonString();
         }
     }
@@ -82,7 +83,7 @@ public sealed class ProDspExtension : IMikuExtension, IDspStageProvider
             var s = _settings;
             if (!_ok || !s.On) return null;
             var parts = new List<string>();
-            int n = s.Bands.Count(b => b.On && Native.ChannelOf(b.Ch) >= 0 && (b.Gain != 0 || b.Type is "LP" or "HP"));
+            int n = !s.BandsOn ? 0 : s.Bands.Count(b => b.On && Native.ChannelOf(b.Ch) >= 0 && (b.Gain != 0 || b.Type is "LP" or "HP"));
             if (n > 0) parts.Add($"分聲道 EQ · {n} 段");
             if (s.LinearPhase) parts.Add("線性相位 EQ");
             if (s.Ir.On && !string.IsNullOrEmpty(s.Ir.Path)) parts.Add("IR · " + Path.GetFileName(s.Ir.Path));

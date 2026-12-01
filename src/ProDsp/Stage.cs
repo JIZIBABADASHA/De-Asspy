@@ -34,7 +34,7 @@ sealed unsafe class Stage : IDspStage
             var linear = new List<Native.Band>();
             if (s.On)
             {
-                foreach (var b in s.Bands)
+                if (s.BandsOn) foreach (var b in s.Bands)
                 {
                     int ch = Native.ChannelOf(b.Ch);
                     if (b.On && ch >= 0 && (b.Gain != 0 || b.Type is "LP" or "HP"))

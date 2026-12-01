@@ -8,6 +8,7 @@ const path = require('path');
 const defaults = () => ({
   on: true,
   bands: [],                 // { on, type: PK|LSC|HSC|LP|HP, ch: L|R|M|S, fc, gain, q }
+  bandsOn: true,             // the bands' own switch (off: kept, not run)
   linearPhase: false,        // MIKU's EQ as a linear-phase FIR (the stage takes it over)
   ir: { on: false, path: '', gain: 0 },
   comp: { on: false, lo: 200, hi: 3000, attack: 10, release: 150,
@@ -36,6 +37,7 @@ function clean(s) {
       on: b && b.on !== false, type: pick(b && b.type, ['PK', 'LSC', 'HSC', 'LP', 'HP'], 'PK'), ch: pick(b && b.ch, ['L', 'R', 'M', 'S'], 'L'),
       fc: num(b && b.fc, 10, 24000, 1000), gain: num(b && b.gain, -30, 30, 0), q: num(b && b.q, 0.05, 40, 0.707),
     })),
+    bandsOn: o.bandsOn !== false,
     linearPhase: !!o.linearPhase,
     ir: { on: !!(o.ir && o.ir.on), path: o.ir && typeof o.ir.path === 'string' ? o.ir.path : '', gain: num(o.ir && o.ir.gain, -24, 12, 0) },
     comp: {
@@ -72,7 +74,7 @@ function heads() {
   return list;
 }
 // what the cores get: the settings with the head's file resolved
-const resolved = () => ({ ...settings, space: { ...settings.space, path: settings.on && settings.space.on ? headPath(settings.space.head) : '' } });
+const resolved = () => ({ ...settings, bands: settings.bandsOn ? settings.bands : [], space: { ...settings.space, path: settings.on && settings.space.on ? headPath(settings.space.head) : '' } });
 const listeners = new Set();
 const changed = () => { for (const fn of listeners) { try { fn(settings); } catch (e) { host && host.log('listener: ' + e.message); } } };
 
@@ -147,7 +149,7 @@ module.exports = {
     summary() {
       const s = settings;
       if (!s.on) return null;
-      const parts = [], n = s.bands.filter(b => b.on && (b.gain || b.type === 'LP' || b.type === 'HP')).length;
+      const parts = [], n = !s.bandsOn ? 0 : s.bands.filter(b => b.on && (b.gain || b.type === 'LP' || b.type === 'HP')).length;
       if (n) parts.push(`分聲道 EQ · ${n} 段`);
       if (s.linearPhase) parts.push('線性相位 EQ');
       if (s.ir.on && s.ir.path) parts.push('IR · ' + path.basename(s.ir.path));
