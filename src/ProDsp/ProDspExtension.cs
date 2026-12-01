@@ -12,7 +12,7 @@ using Miku.Extensibility;
 namespace Miku.ProDsp;
 
 /// <summary>
-/// MIKU 專業 DSP: EQ bands on one channel or mid / side, MIKU's EQ as a linear-phase FIR, convolution with an impulse
+/// De-Asspy: EQ bands on one channel or mid / side, MIKU's EQ as a linear-phase FIR, convolution with an impulse
 /// response, a three-band compressor. A stage in MIKU's DSP chain (IDspStageProvider); every core runs the same
 /// native engine (prodsp.dll).
 /// </summary>
@@ -25,7 +25,7 @@ public sealed class ProDspExtension : IMikuExtension, IDspStageProvider
     bool _ok;
 
     public string Id => "prodsp";
-    public string DspName => "MIKU 專業 DSP";
+    public string DspName => "De-Asspy";
     public string NativeLibrary { get; private set; }
     public string NativeSettings => JsonSerializer.Serialize(_settings, Json);
     public event Action SettingsChanged;

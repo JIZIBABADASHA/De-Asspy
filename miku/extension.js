@@ -1,5 +1,5 @@
 'use strict';
-// MIKU 專業 DSP on macOS: the same settings and page calls as the Windows module (src/ProDsp), and a `dsp` provider
+// De-Asspy on macOS: the same settings and page calls as the Windows module (src/ProDsp), and a `dsp` provider
 // the playback cores use: the native core loads `library` (libprodsp.dylib, the shared engine, native/prodsp.h) and
 // hands it settings(); Web Audio runs the same engine as WebAssembly when it is there.
 const fs = require('fs');
@@ -76,7 +76,7 @@ module.exports = {
     throw new Error('unknown method ' + method);
   },
   dsp: {
-    name: 'MIKU 專業 DSP',
+    name: 'De-Asspy',
     get library() { return path.join(__dirname, 'libprodsp.dylib'); },
     get wasm() { const p = path.join(__dirname, 'prodsp.wasm'); return fs.existsSync(p) ? p : null; },
     // Web Audio: prodsp-wasm.js runs in the worklet, prodsp-worker.js builds its kernels (see prodsp-wasm.js)

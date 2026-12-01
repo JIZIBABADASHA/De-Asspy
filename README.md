@@ -1,4 +1,4 @@
-# De-Asspy (MIKU Pro DSP)
+# De-Asspy
 
 An extension for MIKU: EQ bands on L, R, mid or side, MIKU's EQ as a linear-phase FIR, impulse-response convolution and
 a three-band compressor. It sits in the MIKU repository at `Extensions/De-Asspy/` (a git submodule) and is built with MIKU.

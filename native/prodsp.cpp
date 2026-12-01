@@ -1,4 +1,4 @@
-// MIKU 專業 DSP engine behind the C ABI in prodsp.h. See there for where it runs, threads and delay.
+// De-Asspy engine behind the C ABI in prodsp.h. See there for where it runs, threads and delay.
 #include "prodsp.h"
 
 #include <atomic>

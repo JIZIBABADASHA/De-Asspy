@@ -1,4 +1,4 @@
-// MIKU 專業 DSP: the math (FFT, kernels, the linear-phase design, WAV reading, IR resampling, the
+// De-Asspy: the math (FFT, kernels, the linear-phase design, WAV reading, IR resampling, the
 // compressor's coefficients). Used on the control thread only; prodsp.cpp runs the result.
 #pragma once
 #include <algorithm>

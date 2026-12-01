@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- MIKU 專業 DSP for Windows: the stage (native prodsp.dll) behind MIKU's IDspStageProvider, its settings and page. -->
+  <!-- De-Asspy for Windows: the stage (native prodsp.dll) behind MIKU's IDspStageProvider, its settings and page. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>disable</Nullable>

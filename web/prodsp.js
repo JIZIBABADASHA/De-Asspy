@@ -1,10 +1,10 @@
 'use strict';
-/* MIKU 專業 DSP: its card in MIKU's DSP panel (MikuExt dspPanel). The stage runs after MIKU's channel tools, before
+/* De-Asspy: its card in MIKU's DSP panel (MikuExt dspPanel). The stage runs after MIKU's channel tools, before
  * the volume and the limiter; its settings are the module's own (ext.prodsp.get / set). */
 (() => {
   const TR = {
     en: {
-      '專業 DSP': 'Pro DSP', '線性相位 EQ': 'Linear-phase EQ', '分聲道 EQ': 'Per-channel EQ', 'IR 摺積': 'IR convolution', '多頻段壓縮': 'Multiband compressor',
+      '線性相位 EQ': 'Linear-phase EQ', '分聲道 EQ': 'Per-channel EQ', 'IR 摺積': 'IR convolution', '多頻段壓縮': 'Multiband compressor',
       '把上面參數等化器的曲線改用線性相位 FIR 執行：不改變相位，但聲音會晚一點出來（約 {0} ms）。': 'Runs the parametric EQ above as a linear-phase FIR: no phase change, but the sound comes a little later (about {0} ms).',
       '每一段只作用在一個聲道：左、右、中央（M）或兩側（S）。': 'Each band works on one channel only: left, right, mid (M) or side (S).',
       '新增頻段': 'Add band', '匯入 REW / Equalizer APO': 'Import REW / Equalizer APO', '刪除': 'Remove',
@@ -16,7 +16,7 @@
       '分聲道 EQ · {0} 段': 'Per-channel EQ · {0} bands', '沒有找到濾波器': 'No filters found', '已匯入 {0} 段': 'Imported {0} bands',
     },
     'zh-Hans': {
-      '專業 DSP': '专业 DSP', '線性相位 EQ': '线性相位 EQ', '分聲道 EQ': '分声道 EQ', 'IR 摺積': 'IR 卷积', '多頻段壓縮': '多频段压缩',
+      '線性相位 EQ': '线性相位 EQ', '分聲道 EQ': '分声道 EQ', 'IR 摺積': 'IR 卷积', '多頻段壓縮': '多频段压缩',
       '把上面參數等化器的曲線改用線性相位 FIR 執行：不改變相位，但聲音會晚一點出來（約 {0} ms）。': '把上面参数均衡器的曲线改用线性相位 FIR 执行：不改变相位，但声音会晚一点出来（约 {0} ms）。',
       '每一段只作用在一個聲道：左、右、中央（M）或兩側（S）。': '每一段只作用在一个声道：左、右、中央（M）或两侧（S）。',
       '新增頻段': '新增频段', '匯入 REW / Equalizer APO': '导入 REW / Equalizer APO', '刪除': '删除',
@@ -28,7 +28,7 @@
       '分聲道 EQ · {0} 段': '分声道 EQ · {0} 段', '沒有找到濾波器': '没有找到滤波器', '已匯入 {0} 段': '已导入 {0} 段',
     },
     ja: {
-      '專業 DSP': 'Pro DSP', '線性相位 EQ': 'リニアフェーズ EQ', '分聲道 EQ': 'チャンネル別 EQ', 'IR 摺積': 'IR 畳み込み', '多頻段壓縮': 'マルチバンドコンプ',
+      '線性相位 EQ': 'リニアフェーズ EQ', '分聲道 EQ': 'チャンネル別 EQ', 'IR 摺積': 'IR 畳み込み', '多頻段壓縮': 'マルチバンドコンプ',
       '把上面參數等化器的曲線改用線性相位 FIR 執行：不改變相位，但聲音會晚一點出來（約 {0} ms）。': '上のパラメトリック EQ をリニアフェーズ FIR で処理します。位相は変わりませんが、音が少し遅れます（約 {0} ms）。',
       '每一段只作用在一個聲道：左、右、中央（M）或兩側（S）。': '各バンドは 1 つのチャンネルだけに効きます：左、右、ミッド（M）、サイド（S）。',
       '新增頻段': 'バンドを追加', '匯入 REW / Equalizer APO': 'REW / Equalizer APO から読み込む', '刪除': '削除',
@@ -42,9 +42,9 @@
   };
   // the stage's lines in the signal path (made by the module on the host side)
   const PATH = {
-    en: { '線性相位 EQ': 'Linear-phase EQ', '多頻段壓縮': 'Multiband compressor', 'MIKU 專業 DSP': 'MIKU Pro DSP', '延遲 {0} ms（播放時間與歌詞已扣除）': 'Delay {0} ms (taken off the play time and lyrics)' },
-    'zh-Hans': { '線性相位 EQ': '线性相位 EQ', '多頻段壓縮': '多频段压缩', 'MIKU 專業 DSP': 'MIKU 专业 DSP', '延遲 {0} ms（播放時間與歌詞已扣除）': '延迟 {0} ms（播放时间与歌词已扣除）' },
-    ja: { '線性相位 EQ': 'リニアフェーズ EQ', '多頻段壓縮': 'マルチバンドコンプ', 'MIKU 專業 DSP': 'MIKU Pro DSP', '延遲 {0} ms（播放時間與歌詞已扣除）': '遅延 {0} ms（再生時間と歌詞から差し引き済み）' },
+    en: { '線性相位 EQ': 'Linear-phase EQ', '多頻段壓縮': 'Multiband compressor', '延遲 {0} ms（播放時間與歌詞已扣除）': 'Delay {0} ms (taken off the play time and lyrics)' },
+    'zh-Hans': { '線性相位 EQ': '线性相位 EQ', '多頻段壓縮': '多频段压缩', '延遲 {0} ms（播放時間與歌詞已扣除）': '延迟 {0} ms（播放时间与歌词已扣除）' },
+    ja: { '線性相位 EQ': 'リニアフェーズ EQ', '多頻段壓縮': 'マルチバンドコンプ', '延遲 {0} ms（播放時間與歌詞已扣除）': '遅延 {0} ms（再生時間と歌詞から差し引き済み）' },
   };
   if (typeof I18N_DICT !== 'undefined') for (const k of Object.keys(TR)) if (I18N_DICT[k]) Object.assign(I18N_DICT[k], TR[k], PATH[k]);
 
@@ -153,7 +153,7 @@
 
           kids.push(opt(T('自動防削波'), '', s.autoPreamp, v => set(x => { x.autoPreamp = v; })));
           const head = st.latency > 0 ? h('small', { class: 'muted' }, T`延遲 ${Math.round(1000 * st.latency / rate())} ms`) : null;
-          box.append(ui.card(on, h('span', null, T('專業 DSP'), ' ', head || ''), ui.sw(s.on, v => set(x => { x.on = v; if (v && !App.settings.dsp.enabled) { App.settings.dsp.enabled = true; Host.call('dsp', App.settings.dsp); } })), ...kids));
+          box.append(ui.card(on, h('span', null, 'De-Asspy', ' ', head || ''), ui.sw(s.on, v => set(x => { x.on = v; if (v && !App.settings.dsp.enabled) { App.settings.dsp.enabled = true; Host.call('dsp', App.settings.dsp); } })), ...kids));
           box.append(ui.card(on && s.ir.on, T('IR 摺積'), ui.sw(s.ir.on, v => set(x => { x.ir.on = v; if (v) x.on = true; })), ...irKids));
           box.append(ui.card(on && c.on, T('多頻段壓縮'), ui.sw(c.on, v => set(x => { x.comp.on = v; if (v) x.on = true; })), ...compKids));
         },

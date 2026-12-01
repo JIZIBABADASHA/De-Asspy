@@ -1,4 +1,4 @@
-/* MIKU 專業 DSP: one engine for every MIKU core (Windows, Mac native, Daphne), as a C ABI.
+/* De-Asspy: one engine for every MIKU core (Windows, Mac native, Daphne), as a C ABI.
  *
  * Where it runs (the same in every core): after MIKU's EQ, crossfeed, channel matrix (width / mono /
  * swap / balance / polarity) and channel delay, before the volume and the limiter. It holds:

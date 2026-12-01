@@ -1,4 +1,4 @@
-# MIKU 專業 DSP: the native engine (prodsp.dll / libprodsp.dylib / libprodsp.so) every playback core loads.
+# De-Asspy: the native engine (prodsp.dll / libprodsp.dylib / libprodsp.so) every playback core loads.
 cmake_minimum_required(VERSION 3.16)
 project(prodsp CXX)
 set(CMAKE_CXX_STANDARD 17)
