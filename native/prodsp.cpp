@@ -18,6 +18,7 @@
 #endif
 
 #include "prodsp_math.h"
+#include "prodsp_space.h"
 
 namespace {
 
@@ -226,6 +227,13 @@ private:
                 for (int x = x0, e = std::min(P1, x0 + G); x < e; ++x) {
                     aLr[x] += Xr[x] * HLr[x] - Xi[x] * HLi[x]; aLi[x] += Xr[x] * HLi[x] + Xi[x] * HLr[x];
                     aRr[x] += Yr[x] * HRr[x] - Yi[x] * HRi[x]; aRi[x] += Yr[x] * HRi[x] + Yi[x] * HRr[x];
+                }
+                if (ks.xLr) {   // true stereo: R -> L and L -> R too
+                    const double *GLr = &ks.xLr[q], *GLi = &ks.xLi[q], *GRr = &ks.xRr[q], *GRi = &ks.xRi[q];
+                    for (int x = x0, e = std::min(P1, x0 + G); x < e; ++x) {
+                        aLr[x] += Yr[x] * GLr[x] - Yi[x] * GLi[x]; aLi[x] += Yr[x] * GLi[x] + Yi[x] * GLr[x];
+                        aRr[x] += Xr[x] * GRr[x] - Xi[x] * GRi[x]; aRi[x] += Xr[x] * GRi[x] + Xi[x] * GRr[x];
+                    }
                 }
                 break;
             }
@@ -444,6 +452,90 @@ std::string ir_mem_key(const prodsp_config &c) {
     return "|irmem|" + std::to_string(c.ir_frames) + "," + std::to_string(c.ir_channels) + "," + std::to_string(c.ir_rate) + "," + std::to_string(h);
 }
 
+// the virtual speakers: on, with a head to hear them through
+bool hrtf_mem(const prodsp_config &c) { return c.hrtf_data && c.hrtf_bytes > 0; }
+bool space_on(const prodsp_config &c) {
+#ifdef PRODSP_NO_FILES
+    return c.space && hrtf_mem(c);
+#else
+    return c.space && (hrtf_mem(c) || (c.hrtf_path && *c.hrtf_path));
+#endif
+}
+// the head's identity (its bytes, or the file with its time and size) and the settings, for the kernel's key
+std::string space_key(const prodsp_config &c) {
+    std::string k = "|sp|";
+    if (hrtf_mem(c)) {
+        uint64_t h = 1469598103934665603ull;
+        for (int i = 0; i < c.hrtf_bytes; ++i) h = (h ^ c.hrtf_data[i]) * 1099511628211ull;
+        k += "m" + std::to_string(c.hrtf_bytes) + "," + std::to_string(h);
+    }
+#ifndef PRODSP_NO_FILES
+    else {
+        long long size = 0, mtime = 0;
+        const bool ok = file_info(c.hrtf_path, size, mtime);
+        k += std::string("f") + c.hrtf_path + "|" + (ok ? std::to_string(mtime) + "," + std::to_string(size) : "-");
+    }
+#endif
+    char b[160];
+    std::snprintf(b, sizeof b, "|%.6g,%.6g,%.6g,%.6g,%d", c.space_angle, c.space_room, c.space_amount, c.space_head, c.space_timbre);
+    return k + b;
+}
+SpaceParams space_params(const prodsp_config &c) {
+    SpaceParams sp;
+    sp.angle = clean(c.space_angle, 10.0, 60.0, 30.0); sp.room = clean(c.space_room, 0.0, 1.0, 0.3);
+    sp.amount = clean(c.space_amount, 0.0, 1.0, 0.4); sp.head = clean(c.space_head, 0.8, 1.2, 1.0);
+    sp.timbre = c.space_timbre == 1 ? 1 : 0;
+    return sp;
+}
+// the head ready for a rate (the slow part: a few hundred ms for a set at another rate), kept for the next change
+std::shared_ptr<const space::Prepared> load_space(const prodsp_config &c, double rate, std::string &err) {
+    static Mutex m;
+    static std::map<std::string, std::shared_ptr<const space::Prepared>> cache;
+    std::string id = space_key(c); id = id.substr(0, id.find('|', 4)) + "|" + std::to_string(rate);
+    { Guard lock(m); auto it = cache.find(id); if (it != cache.end()) return it->second; }
+    std::vector<uint8_t> bytes;
+    if (hrtf_mem(c)) bytes.assign(c.hrtf_data, c.hrtf_data + c.hrtf_bytes);
+#ifndef PRODSP_NO_FILES
+    else {
+        long long size = 0, mtime = 0;
+        if (!file_info(c.hrtf_path, size, mtime)) { err = "HRTF file not found"; return nullptr; }
+        if (size > 32ll * 1024 * 1024) { err = "HRTF file larger than 32 MB"; return nullptr; }
+        FILE *f = file_open(c.hrtf_path);
+        if (!f) { err = "HRTF file cannot be opened"; return nullptr; }
+        bytes.resize(size_t(size));
+        bytes.resize(bytes.empty() ? 0 : std::fread(bytes.data(), 1, bytes.size(), f));
+        std::fclose(f);
+    }
+#endif
+    HrtfSet set;
+    if (!parseHrtf(bytes.data(), bytes.size(), set, err)) return nullptr;
+    auto prep = space::prepare(set, rate);
+    Guard lock(m);
+    if (cache.size() > 4) cache.clear();
+    cache[id] = prep;
+    return prep;
+}
+
+// the largest gain of one output for the signals music has (one channel alone, both alike, both opposite), smoothed
+// over a sixth of an octave: the sum of the two inputs' magnitudes would assume opposite phases at every frequency at
+// once and take several dB off for nothing (the host's limiter still guards the samples)
+double row_peak_db(const std::vector<double> &a, const std::vector<double> &b) {
+    const int n = std::max(2048, space::fftSize(std::max(a.size(), b.size()) * 2));
+    std::vector<double> ar(size_t(n), 0.0), ai(size_t(n), 0.0), br(size_t(n), 0.0), bi(size_t(n), 0.0);
+    std::copy(a.begin(), a.end(), ar.begin()); std::copy(b.begin(), b.end(), br.begin());
+    auto fft = FftTables::get(n);
+    fft->transform(ar.data(), ai.data(), false); fft->transform(br.data(), bi.data(), false);
+    std::vector<double> pw(size_t(n / 2 + 1));
+    for (int i = 0; i <= n / 2; ++i) {
+        const double A = ar[size_t(i)] * ar[size_t(i)] + ai[size_t(i)] * ai[size_t(i)], B = br[size_t(i)] * br[size_t(i)] + bi[size_t(i)] * bi[size_t(i)];
+        const double cr = ar[size_t(i)] * br[size_t(i)] + ai[size_t(i)] * bi[size_t(i)];
+        pw[size_t(i)] = std::max({A, B, A + B + 2 * cr, A + B - 2 * cr});
+    }
+    pw = space::smoothPower(pw, 6);
+    double mx = 0; for (double v : pw) mx = std::max(mx, v);
+    return 10 * std::log10(mx + 1e-30);
+}
+
 }  // namespace
 
 
@@ -467,8 +559,10 @@ std::string kernel_key(double rate, const prodsp_config &cfg) {
 #else
     const bool conv = mem || (cfg.ir_path && *cfg.ir_path);
 #endif
-    if (cfg.n_linear <= 0 && !conv) return std::string();
+    const bool sp = space_on(cfg);
+    if (cfg.n_linear <= 0 && !conv && !sp) return std::string();
     std::string key = std::to_string(rate);
+    if (sp) key += space_key(cfg);
     char buf[160];
     for (int i = 0; i < cfg.n_linear && cfg.linear; ++i) {
         const prodsp_band &x = cfg.linear[i];
@@ -508,21 +602,37 @@ std::shared_ptr<Kernel> build_kernel(double rate, const prodsp_config &cfg, std:
 #ifndef PRODSP_NO_FILES
     else if (cfg.ir_path && *cfg.ir_path) load_ir(cfg.ir_path, rate, irl, irr, offset, error);
 #endif
-    if (fir.empty() && irl.empty()) return nullptr;
+    // the virtual speakers: each input to both ears
+    SpaceIrs sp;
+    bool space = false;
+    if (space_on(cfg)) {
+        std::string e;
+        if (auto prep = load_space(cfg, rate, e)) { sp = synthesize(*prep, space_params(cfg)); space = true; }
+        else if (error.empty()) error = e;
+    }
+    if (fir.empty() && irl.empty() && !space) return nullptr;
     auto kl = irl.empty() ? fir : fir.empty() ? irl : convolve(fir, irl, MaxTaps);
     auto kr = irr.empty() ? fir : fir.empty() ? irr : convolve(fir, irr, MaxTaps);
+    std::vector<double> xl, xr;   // R -> L, L -> R
+    if (space) {   // after the per-channel part (the EQ, the IR): the speakers and the room
+        auto with = [&](const std::vector<double> &h, const std::vector<double> &chain) { return chain.empty() ? h : convolve(chain, h, MaxTaps); };
+        xl = with(sp.rl, kr); xr = with(sp.lr, kl);
+        kl = with(sp.ll, kl); kr = with(sp.rr, kr);
+    }
     // the delay inside the kernel: half the FIR, and the resampler's offset (an identity IR at another rate).
     // Padded with zeros up to the room the fixed delay keeps for that offset, so every kernel of a kind
     // (with or without the linear-phase EQ) has one delay: a change between them crossfades in place.
     const int half = fir.empty() ? 0 : int(fir.size() / 2);
-    const int off = irl.empty() ? 0 : offset, pad = std::max(0, kOffsetRoom - off);
-    if (pad) { kl.insert(kl.begin(), size_t(pad), 0.0); kr.insert(kr.begin(), size_t(pad), 0.0); }
-    if (kl.size() > size_t(MaxTaps + pad)) kl.resize(size_t(MaxTaps + pad));
-    if (kr.size() > size_t(MaxTaps + pad)) kr.resize(size_t(MaxTaps + pad));
-    auto k = Kernel::fromTaps(kl, kr, half + off + pad, half);
+    const int off = (irl.empty() ? 0 : offset) + (space ? sp.t0 : 0), pad = std::max(0, kOffsetRoom - off);
+    for (auto *v : {&kl, &kr, &xl, &xr}) {
+        if (v->empty() && v != &kl && v != &kr) continue;
+        if (pad) v->insert(v->begin(), size_t(pad), 0.0);
+        if (v->size() > size_t(MaxTaps + pad)) v->resize(size_t(MaxTaps + pad));
+    }
+    auto k = Kernel::fromTaps(kl, kr, half + off + pad, half, xl, xr);
     k->need = fir.empty() ? 0 : energyNeed(fir) + pad;   // what a muted start primes: the FIR (an IR's tail builds up)
     k->rate = rate;
-    k->peak_db = std::max(peakDb(kl), peakDb(kr));
+    k->peak_db = space ? std::max(row_peak_db(kl, xl), row_peak_db(kr, xr)) : std::max(peakDb(kl), peakDb(kr));
     k->has_ir = !irl.empty();
     k->write_head();
     return k;

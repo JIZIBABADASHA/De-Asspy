@@ -1,6 +1,6 @@
 #!/bin/bash
 # Packs the module for MIKU on macOS (mac/build/build.sh and the Extensions workflow run it):
-#   <out>/<arm64|x64>/prodsp/   extension.js, prodsp-wasm.js, prodsp-worker.js, web/, libprodsp.dylib for that
+#   <out>/<arm64|x64>/prodsp/   extension.js, prodsp-wasm.js, prodsp-worker.js, web/, hrtf/, libprodsp.dylib for that
 #                               architecture, and prodsp.wasm (the same for both) for the Web Audio output
 # usage: pack-mac.sh <out> [arch ...]   (arm64 x86_64 when none is given)
 # Needs CMake and Xcode's command line tools. prodsp.wasm also needs clang for wasm32-wasi (native/build-wasm.sh): without
@@ -24,6 +24,7 @@ for a in "${archs[@]}"; do
   cp "$here/miku/extension.js" "$here/miku/prodsp-wasm.js" "$here/miku/prodsp-worker.js" "$lib" "$t/"
   [ -n "$wasm" ] && cp "$wasm" "$t/"
   cp -R "$here/web" "$t/web"
+  mkdir -p "$t/hrtf" && cp "$here"/data/hrtf/* "$t/hrtf/"   # the built-in heads (virtual speakers) and their licences
   codesign --force -s - "$t/libprodsp.dylib" 2>/dev/null || true   # ad hoc, as every arm64 library must be
   echo "prodsp: packed $t"
 done

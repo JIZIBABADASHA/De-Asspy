@@ -14,6 +14,24 @@ public sealed class ProSettings
     public CompSettings Comp { get; set; } = new();
     /// <summary>Take the stage's largest boost off in front of it.</summary>
     public bool AutoPreamp { get; set; } = true;
+    /// <summary>Virtual speakers for headphones.</summary>
+    public SpaceSettings Space { get; set; } = new();
+}
+
+public sealed class SpaceSettings
+{
+    public bool On { get; set; }
+    /// <summary>A built-in head (hrtf\&lt;id&gt;.dahrtf beside the module) or "user:&lt;name&gt;" (imported, in the data folder).</summary>
+    public string Head { get; set; } = "sadie-d1";
+    public double Angle { get; set; } = 30;
+    public double Room { get; set; } = 0.3;
+    public double Amount { get; set; } = 0.4;
+    /// <summary>Head size (the interaural time difference) 0.8 .. 1.2.</summary>
+    public double Size { get; set; } = 1;
+    /// <summary>"original": the centre keeps its tone; "speakers": real loudspeakers' tone.</summary>
+    public string Timbre { get; set; } = "original";
+    /// <summary>The head's file, resolved for the cores (not saved by the page).</summary>
+    public string Path { get; set; } = "";
 }
 
 public sealed class ProBand

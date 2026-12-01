@@ -28,6 +28,17 @@ static unsafe class Native
         public fixed double CompRatio[3];
         public fixed double CompMakeupDb[3];
         public int AutoPreamp;
+        public float* IrSamples;
+        public int IrFrames, IrChannels;
+        public double IrRate;
+        public double* KernelBlob;
+        public int KernelBytes;
+        public double KernelId;
+        public int Space, SpaceTimbre;
+        public byte* HrtfPath;
+        public byte* HrtfData;
+        public int HrtfBytes;
+        public double SpaceAngle, SpaceRoom, SpaceAmount, SpaceHead;
     }
 
     const string Lib = "prodsp";

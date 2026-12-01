@@ -40,9 +40,11 @@
     <ItemGroup>
       <_Web Include="$(MSBuildThisFileDirectory)..\..\web\**\*" />
       <_Native Include="$(NativeBuild)Release\prodsp.dll" />
+      <_Hrtf Include="$(MSBuildThisFileDirectory)..\..\data\hrtf\*" />
     </ItemGroup>
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(_To)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(_Native)" DestinationFolder="$(_To)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_Hrtf)" DestinationFolder="$(_To)hrtf\" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(_Web)" DestinationFiles="@(_Web->'$(_To)web\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 </Project>

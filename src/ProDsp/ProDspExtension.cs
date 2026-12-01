@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Miku.Extensibility;
@@ -27,7 +29,50 @@ public sealed class ProDspExtension : IMikuExtension, IDspStageProvider
     public string Id => "prodsp";
     public string DspName => "De-Asspy";
     public string NativeLibrary { get; private set; }
-    public string NativeSettings => JsonSerializer.Serialize(_settings, Json);
+    /// <summary>The settings for the cores (Daphne's stage): the head's file resolved.</summary>
+    public string NativeSettings
+    {
+        get
+        {
+            var s = _settings;
+            var sp = s.Space ?? new SpaceSettings();
+            var copy = new SpaceSettings { On = sp.On, Head = sp.Head, Angle = sp.Angle, Room = sp.Room, Amount = sp.Amount, Size = sp.Size, Timbre = sp.Timbre,
+                                           Path = s.On && sp.On ? HeadPath(sp.Head) ?? "" : "" };
+            var o = JsonSerializer.SerializeToNode(s, Json)!.AsObject();
+            o["space"] = JsonSerializer.SerializeToNode(copy, Json);
+            return o.ToJsonString();
+        }
+    }
+
+    /// <summary>The built-in heads (hrtf\&lt;id&gt;.dahrtf beside the module); imported ones are in the data folder.</summary>
+    static readonly (string Id, string Name)[] Heads =
+    {
+        ("sadie-d1", "Neumann KU100（SADIE II）"), ("sadie-d2", "KEMAR（SADIE II）"), ("mit-kemar", "KEMAR（MIT）"),
+    };
+    static readonly System.Text.RegularExpressions.Regex UserHead = new(@"^user:[\w\u4e00-\u9fff .()-]{1,64}$");
+    string HrtfDir => Path.Combine(_host.DataDir, "hrtf");
+    /// <summary>A head's file, or null when the id is not one.</summary>
+    internal string HeadPath(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return null;
+        if (id.StartsWith("user:")) return UserHead.IsMatch(id) ? Path.Combine(HrtfDir, id[5..] + ".dahrtf") : null;
+        return Heads.Any(h => h.Id == id) ? Path.Combine(_host.ExtensionDir, "hrtf", id + ".dahrtf") : null;
+    }
+    object HeadList()
+    {
+        var list = Heads.Select(h => new { id = h.Id, name = h.Name, builtIn = true }).ToList();
+        try
+        {
+            if (Directory.Exists(HrtfDir))
+                foreach (var f in Directory.GetFiles(HrtfDir, "*.dahrtf"))
+                {
+                    string n = Path.GetFileNameWithoutExtension(f);
+                    list.Add(new { id = "user:" + n, name = n, builtIn = false });
+                }
+        }
+        catch (Exception e) { _host.Log("prodsp: heads: " + e.Message); }
+        return list;
+    }
     public event Action SettingsChanged;
     public bool TakesHostEq => _ok && _settings.On && _settings.LinearPhase;
     public string DspSummary
@@ -42,6 +87,12 @@ public sealed class ProDspExtension : IMikuExtension, IDspStageProvider
             if (s.LinearPhase) parts.Add("線性相位 EQ");
             if (s.Ir.On && !string.IsNullOrEmpty(s.Ir.Path)) parts.Add("IR · " + Path.GetFileName(s.Ir.Path));
             if (s.Comp.On) parts.Add("多頻段壓縮");
+            if (s.Space?.On == true)
+            {
+                string id = s.Space.Head ?? "";
+                var h = Heads.FirstOrDefault(x => x.Id == id);
+                parts.Add("虛擬喇叭 · " + (h.Name ?? (id.StartsWith("user:") ? id[5..] : id)));
+            }
             return parts.Count == 0 ? null : string.Join(" · ", parts);
         }
     }
@@ -98,6 +149,49 @@ public sealed class ProDspExtension : IMikuExtension, IDspStageProvider
             {
                 string path = await Pick("脈衝響應 (*.wav)|*.wav|所有檔案 (*.*)|*.*");
                 return new { path };
+            }
+            case "preview":   // a candidate (「幫我挑」): applied, never saved; the page sends "set" to keep or put back
+            {
+                _settings = args.GetProperty("settings").Deserialize<ProSettings>(Json) ?? new ProSettings();
+                await Task.Run(() => { foreach (var st in Live()) st.Configure(); });
+                SettingsChanged?.Invoke();
+                return new { status = Status() };
+            }
+            case "heads":
+                return new { heads = HeadList() };
+            case "importHead":   // an HRTF set the page converted from SOFA (web/prodsp-hrtf.js): { name, data: base64 .dahrtf }
+            {
+                string name = System.Text.RegularExpressions.Regex.Replace(args.GetProperty("name").GetString() ?? "", @"[^\w\u4e00-\u9fff .()-]", "").Trim();
+                if (name.Length > 64) name = name[..64];
+                byte[] bytes = Convert.FromBase64String(args.GetProperty("data").GetString() ?? "");
+                if (name.Length == 0) throw new InvalidOperationException("no name");
+                if (bytes.Length < 32 || bytes.Length > 32 << 20 || Encoding.ASCII.GetString(bytes, 0, 7) != "DAHRTF1") throw new InvalidOperationException("not an HRTF set");
+                Directory.CreateDirectory(HrtfDir);
+                await File.WriteAllBytesAsync(Path.Combine(HrtfDir, name + ".dahrtf"), bytes);
+                return new { id = "user:" + name, heads = HeadList() };
+            }
+            case "deleteHead":
+            {
+                string id = args.GetProperty("id").GetString() ?? "";
+                if (!id.StartsWith("user:") || HeadPath(id) is not { } file) throw new InvalidOperationException("not an imported head");
+                try { File.Delete(file); } catch (Exception e) { _host.Log("prodsp: delete head: " + e.Message); }
+                if (_settings.Space?.Head == id)
+                {
+                    var s = JsonSerializer.Deserialize<ProSettings>(JsonSerializer.Serialize(_settings, Json), Json);
+                    s.Space.Head = new SpaceSettings().Head;
+                    _settings = s; _host.SetSetting("settings", s);
+                    await Task.Run(() => { foreach (var st in Live()) st.Configure(); });
+                    SettingsChanged?.Invoke();
+                }
+                return new { heads = HeadList(), settings = _settings };
+            }
+            case "pickSofa":   // the page converts it (web/prodsp-hrtf.js)
+            {
+                string path = await Pick("SOFA HRTF (*.sofa)|*.sofa|所有檔案 (*.*)|*.*");
+                if (path == null) return new { path = (string)null };
+                var info = new FileInfo(path);
+                if (info.Length > 256L << 20) throw new InvalidOperationException("file larger than 256 MB");
+                return new { path, name = Path.GetFileNameWithoutExtension(path), data = Convert.ToBase64String(await File.ReadAllBytesAsync(path)) };
             }
             case "pickText":   // a REW / Equalizer APO filter file: the page parses it
             {

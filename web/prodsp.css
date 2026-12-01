@@ -1,3 +1,14 @@
 /* De-Asspy's cards in the DSP panel */
 .prodsp-band { gap: 8px; margin-top: 10px; }
 .prodsp-band .grow { flex: 1; }
+.prodsp-head { gap: 8px; flex-wrap: wrap; }
+.prodsp-head .grow { flex: 1; min-width: 140px; }
+/* the dialogs (「幫我挑」, the iPhone scan steps): MIKU's modal, smaller */
+.prodsp-dialog { width: min(520px, calc(100vw - 40px)); height: auto; max-height: calc(100vh - 60px); }
+.prodsp-dialog .modal-body p { margin: 0 0 10px; line-height: 1.6; }
+.prodsp-foot { display: flex; gap: 8px; padding: 10px 20px 18px; flex-wrap: wrap; }
+.prodsp-pick-foot { display: flex; gap: 8px; flex: 1; flex-wrap: wrap; align-items: center; }
+.prodsp-pick-foot .grow { flex: 1; }
+.prodsp-ab { margin: 10px 0 4px; }
+.prodsp-ab .chip { height: 40px; padding: 0 22px; font-size: 14px; }
+.prodsp-pick-result { font-size: 16px; font-weight: 600; margin: 8px 0; }

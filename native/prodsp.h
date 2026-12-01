@@ -6,6 +6,7 @@
  *   - the linear-phase EQ (the host hands it MIKU's both-channel bands and loudness instead of running them)
  *   - convolution with an impulse response (.wav)
  *   - a three-band compressor
+ *   - virtual speakers for headphones (a measured head, a small room), as a true-stereo kernel
  *
  * Threads:
  *   prodsp_create / destroy / configure / bypass: one control thread. configure() reads files and designs
@@ -83,6 +84,18 @@ typedef struct prodsp_config {
     const double *kernel_blob;
     int kernel_bytes;
     double kernel_id;
+    /* added in the same ABI: the virtual speakers (headphones heard as two loudspeakers in front, in a small room;
+     * prodsp_space.h). The head: an HRTF set as a .dahrtf file (hrtf_path, UTF-8) or its bytes (hrtf_data /
+     * hrtf_bytes, used when hrtf_bytes > 0: Web Audio). Part of the kernel (a true-stereo one: each input to both ears) */
+    int space;                      /* on */
+    int space_timbre;               /* 0: the centre keeps the original tone; 1: real loudspeakers' tone */
+    const char *hrtf_path;
+    const unsigned char *hrtf_data;
+    int hrtf_bytes;
+    double space_angle;             /* each speaker's angle from the front, degrees: 10 .. 60 */
+    double space_room;              /* room size 0 .. 1 */
+    double space_amount;            /* how much room: 0 (the speakers alone) .. 1 */
+    double space_head;              /* head size 0.8 .. 1.2 (the interaural time difference) */
 } prodsp_config;
 
 typedef struct prodsp prodsp;

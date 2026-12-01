@@ -5,8 +5,8 @@
 //
 // The kernel (linear-phase EQ, impulse response) takes up to ~1 s to build in WebAssembly, too long for an audio
 // callback. So in Web Audio it is built in a worker and handed to the worklet:
-//   worker:   const b = new ProDspBuilder(bytes); const { blob, error } = b.build(rate, settings, hostEq, ir);
-//             post blob (an ArrayBuffer, transferable) with an id when kernelKey(rate, settings, hostEq, irId) changes
+//   worker:   const b = new ProDspBuilder(bytes); const { blob, error } = b.build(rate, settings, hostEq, ir, hrtf);
+//             post blob (an ArrayBuffer, transferable) with an id when kernelKey(rate, settings, hostEq, irId, hrtfId) changes
 //   worklet:  new ProDspWasm(bytes, rate, maxFrames, { builder: true }); dsp.configure(settings, hostEq) as for any
 //             change; dsp.setKernel(id, blob, error) when a kernel arrives (blob null: none). process() copies the kernel
 //             in over the next callbacks, a bounded piece each, and applies it once complete (the old one plays
@@ -14,7 +14,7 @@
 //             convolver's buffers in pieces (once), so the worker's build time covers that.
 // configure(settings, hostEq, ir) with the IR's samples still builds in place (tests, a worker-less page).
 const T = { PK: 0, LSC: 1, HSC: 2, LP: 3, HP: 4 }, C = { L: 0, R: 1, M: 2, S: 3 };
-const CFG = 184;              // sizeof(prodsp_config) on wasm32 (checked in prodsp_wasm.cpp); offsets below are its fields'
+const CFG = 240;              // sizeof(prodsp_config) on wasm32 (checked in prodsp_wasm.cpp); offsets below are its fields'
 const PIECE = 1 << 16;        // bytes of a kernel copied per audio callback (new memory's first touch: ~30 us)
 
 function instantiate(bytes) {
@@ -36,16 +36,18 @@ function parts(settings, hostEq, ir) {
     linear: on && s.linearPhase ? (hostEq || []).slice(0, 64) : [],
     irOn: !!(on && s.ir && s.ir.on),
     useIr: !!(on && s.ir && s.ir.on && ir && ir.frames > 0 && ir.samples),
+    spaceOn: !!(on && s.space && s.space.on),
   };
 }
 
 // what the kernel depends on ('' when none is needed): build a new one only when this changes. irId: the IR file's
-// identity (its path and modification time, or a hash)
-function kernelKey(rate, settings, hostEq, irId) {
-  const q = parts(settings, hostEq, null);
+// identity (its path and modification time, or a hash); hrtfId: the head's (virtual speakers)
+function kernelKey(rate, settings, hostEq, irId, hrtfId) {
+  const q = parts(settings, hostEq, null), sp = q.s.space || {};
   const lin = q.linear.map(b => [b.type, +b.fc || 1000, +b.gain || 0, +b.q || 0.707]);
   const ir = q.irOn && irId ? String(irId) : '';
-  return lin.length || ir ? JSON.stringify([rate, lin, ir]) : '';
+  const space = q.spaceOn && hrtfId ? [String(hrtfId), +sp.angle, +sp.room, +sp.amount, +sp.size, sp.timbre === 'speakers' ? 1 : 0] : null;
+  return lin.length || ir || space ? JSON.stringify([rate, lin, ir, space]) : '';
 }
 
 // an impulse response file (.wav: PCM 8 / 16 / 24 / 32-bit, float 32 / 64; RIFF or RF64), read as the native engine
@@ -90,16 +92,19 @@ class ConfigBlock {
   constructor(x) { this.x = x; this.ptr = 0; this.bytes = 0; }
   // kernel: { id, blob, bytes } (a builder's kernel) or null; staged: kernels only come from a builder (never the linear
   // bands or the IR here, which would build one in place). Returns { base, errAt }.
-  write(settings, hostEq, ir, kernel, staged) {
+  // hrtf: the head's .dahrtf bytes (Uint8Array) for the virtual speakers, or null
+  write(settings, hostEq, ir, kernel, staged, hrtf) {
     const x = this.x, q = parts(settings, hostEq, ir), s = q.s, own = !kernel && !staged;
     const useIr = q.useIr && own, linear = own ? q.linear : [];
+    const useSpace = own && q.spaceOn && hrtf && hrtf.byteLength > 0;
     const nb = q.bands.length, nl = linear.length, irLen = useIr ? Math.min(ir.samples.length, ir.frames * ir.channels) : 0;
-    const need = CFG + 32 * (nb + nl) + 4 * irLen + 256 + 16;
+    const hl = useSpace ? hrtf.byteLength : 0;
+    const need = CFG + 32 * (nb + nl) + 4 * irLen + 256 + 16 + hl + 8;
     if (need > this.bytes) {
       if (this.ptr) x.prodsp_free(this.ptr);
       this.ptr = x.prodsp_alloc(need); this.bytes = need;
     }
-    const base = (this.ptr + 7) & ~7, bandsAt = base + CFG, linAt = bandsAt + 32 * nb, irAt = linAt + 32 * nl, errAt = irAt + 4 * irLen;
+    const base = (this.ptr + 7) & ~7, bandsAt = base + CFG, linAt = bandsAt + 32 * nb, irAt = linAt + 32 * nl, errAt = irAt + 4 * irLen, hAt = errAt + 256;
     const dv = new DataView(x.memory.buffer);
     new Uint8Array(x.memory.buffer, base, CFG).fill(0);
     const band = (at, b, ch) => {
@@ -131,6 +136,14 @@ class ConfigBlock {
     if (kernel) {
       dv.setInt32(base + 168, kernel.blob || 0, true); dv.setInt32(base + 172, kernel.bytes || 0, true);
       dv.setFloat64(base + 176, kernel.id, true);
+    }
+    if (useSpace) {   // the virtual speakers (only when this instance builds the kernel)
+      const sp = s.space;
+      new Uint8Array(x.memory.buffer, hAt, hl).set(hrtf);
+      dv.setInt32(base + 184, 1, true); dv.setInt32(base + 188, sp.timbre === 'speakers' ? 1 : 0, true);
+      dv.setInt32(base + 196, hAt, true); dv.setInt32(base + 200, hl, true);
+      dv.setFloat64(base + 208, +sp.angle || 30, true); dv.setFloat64(base + 216, sp.room ?? 0.3, true);
+      dv.setFloat64(base + 224, sp.amount ?? 0.4, true); dv.setFloat64(base + 232, +sp.size || 1, true);
     }
     return { base, errAt };
   }
@@ -168,11 +181,11 @@ class ProDspWasm {
   // settings: the module's (extension.js clean()); hostEq: MIKU's EQ bands [{ type, fc, gain, q }] for the linear-phase
   // FIR; ir: { samples: Float32Array interleaved, frames, channels, rate } or null (ignored once setKernel is used).
   // Returns '' or why it failed.
-  configure(settings, hostEq, ir) {
+  configure(settings, hostEq, ir, hrtf) {
     this.last = [settings, hostEq];
-    const q = parts(settings, hostEq, null); this.wants = q.linear.length > 0 || q.irOn;
+    const q = parts(settings, hostEq, null); this.wants = q.linear.length > 0 || q.irOn || q.spaceOn;
     if (this.staged) return this._apply(null);
-    const { base, errAt } = this.cfg.write(settings, hostEq, ir, null);
+    const { base, errAt } = this.cfg.write(settings, hostEq, ir, null, false, hrtf);
     const r = this.x.prodsp_configure(this.p, base, errAt, 256);
     this._view();
     return this.cfg.error(r, errAt);
@@ -246,8 +259,8 @@ class ProDspWasm {
 // Builds kernels in its own instance (a worker): build() returns { blob: ArrayBuffer or null, error: '' or why }.
 class ProDspBuilder {
   constructor(bytes) { this.x = instantiate(bytes); this.cfg = new ConfigBlock(this.x); this.out = this.x.prodsp_alloc(8); }
-  build(rate, settings, hostEq, ir) {
-    const x = this.x, { base, errAt } = this.cfg.write(settings, hostEq, ir, null);
+  build(rate, settings, hostEq, ir, hrtf) {
+    const x = this.x, { base, errAt } = this.cfg.write(settings, hostEq, ir, null, false, hrtf);
     new Uint8Array(x.memory.buffer, errAt, 1)[0] = 0;
     const ptr = x.prodsp_kernel_build(rate, base, this.out, errAt, 256);
     const bytes = new Int32Array(x.memory.buffer, this.out, 1)[0];

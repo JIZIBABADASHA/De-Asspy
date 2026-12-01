@@ -14,6 +14,45 @@
       '低、中、高三段各自壓縮，控制動態而不讓整體一起忽大忽小。': 'Compresses low, mid and high separately: tames dynamics without the whole mix pumping.',
       '自動防削波': 'Automatic clipping protection', '延遲 {0} ms': 'Delay {0} ms', '頻率': 'Frequency', '類型': 'Type', '聲道': 'Channel',
       '分聲道 EQ · {0} 段': 'Per-channel EQ · {0} bands', '沒有找到濾波器': 'No filters found', '已匯入 {0} 段': 'Imported {0} bands',
+      '虛擬喇叭': 'Virtual speakers',
+      '戴耳機時，讓聲音像從你面前的兩支喇叭傳來：空間變大，人聲仍在正中央、音色不變。': 'On headphones, the sound comes from two speakers in front of you: more space, the voice stays centred and the tone unchanged.',
+      '頭型': 'Head',
+      '幫我挑': 'Pick for me',
+      '匯入 SOFA': 'Import SOFA',
+      '喇叭角度': 'Speaker angle',
+      '房間大小': 'Room size',
+      '空間感': 'Spaciousness',
+      '頭圍': 'Head size',
+      '音色': 'Tone',
+      '保留原音色': 'Keep the original tone',
+      '真實喇叭': 'Real speakers',
+      '小': 'Small',
+      '中': 'Medium',
+      '大': 'Large',
+      '只有喇叭': 'Speakers only',
+      '用 iPhone 掃描自己的頭型？': 'Scan your own head with an iPhone?',
+      '刪除這個頭型': 'Remove this head',
+      '已匯入 {0}（{1} 個方向）': 'Imported {0} ({1} directions)',
+      '匯入失敗：{0}': 'Import failed: {0}',
+      '虛擬喇叭 · {0}': 'Virtual speakers · {0}',
+      '挑一個最像在你面前的頭型': 'Find the head that sounds most in front of you',
+      '播放一首熟悉、人聲清楚的歌，戴上耳機。每一回合切換 A 和 B 聽聽看，選人聲比較像在你面前、在頭外面、聽起來自然的那個。': 'Play a song you know well with a clear voice, on headphones. Each round, switch between A and B and pick the one where the voice sounds more in front of you, outside your head, and natural.',
+      '第 {0} / {1} 回合': 'Round {0} / {1}',
+      '聽 A': 'Play A',
+      '聽 B': 'Play B',
+      'A 比較好': 'A is better',
+      'B 比較好': 'B is better',
+      '差不多': 'About the same',
+      '最適合你的是：{0}': 'Your best match: {0}',
+      '套用': 'Apply',
+      '還原': 'Undo',
+      '取消': 'Cancel',
+      'iPhone 掃描頭型（進階）': 'Scan your head with an iPhone (advanced)',
+      '1. 用有 Face ID 的 iPhone 和 3D 掃描 App 掃你的頭和兩邊耳朵，匯出 3D 網格（OBJ 或 STL）。耳朵的細節要清楚。': '1. With a Face ID iPhone and a 3D scanning app, scan your head and both ears and export a 3D mesh (OBJ or STL). The ears need clear detail.',
+      '2. 在電腦上用開源的 Mesh2HRTF 做聲學模擬，算出 SOFA 檔（要跑好幾個小時）。': '2. On a computer, run the open-source Mesh2HRTF acoustic simulation to compute a SOFA file (takes several hours).',
+      '3. 回到這裡按「匯入 SOFA」。': '3. Come back here and press "Import SOFA".',
+      '提醒：手機掃描的耳廓細節常常不夠，前後方向反而可能更容易混淆。多數人用內建頭型配合「幫我挑」就很準。': 'Note: phone scans often miss the ear\'s fine detail, which can make front and back easier to confuse. For most people a built-in head chosen with "Pick for me" works well.',
+      '知道了': 'Got it',
     },
     'zh-Hans': {
       '線性相位 EQ': '线性相位 EQ', '分聲道 EQ': '分声道 EQ', 'IR 摺積': 'IR 卷积', '多頻段壓縮': '多频段压缩',
@@ -26,6 +65,45 @@
       '低、中、高三段各自壓縮，控制動態而不讓整體一起忽大忽小。': '低、中、高三段各自压缩，控制动态而不让整体一起忽大忽小。',
       '自動防削波': '自动防削波', '延遲 {0} ms': '延迟 {0} ms', '頻率': '频率', '類型': '类型', '聲道': '声道',
       '分聲道 EQ · {0} 段': '分声道 EQ · {0} 段', '沒有找到濾波器': '没有找到滤波器', '已匯入 {0} 段': '已导入 {0} 段',
+      '虛擬喇叭': '虚拟音箱',
+      '戴耳機時，讓聲音像從你面前的兩支喇叭傳來：空間變大，人聲仍在正中央、音色不變。': '戴耳机时，让声音像从你面前的两只音箱传来：空间变大，人声仍在正中央、音色不变。',
+      '頭型': '头型',
+      '幫我挑': '帮我挑',
+      '匯入 SOFA': '导入 SOFA',
+      '喇叭角度': '音箱角度',
+      '房間大小': '房间大小',
+      '空間感': '空间感',
+      '頭圍': '头围',
+      '音色': '音色',
+      '保留原音色': '保留原音色',
+      '真實喇叭': '真实音箱',
+      '小': '小',
+      '中': '中',
+      '大': '大',
+      '只有喇叭': '只有音箱',
+      '用 iPhone 掃描自己的頭型？': '用 iPhone 扫描自己的头型？',
+      '刪除這個頭型': '删除这个头型',
+      '已匯入 {0}（{1} 個方向）': '已导入 {0}（{1} 个方向）',
+      '匯入失敗：{0}': '导入失败：{0}',
+      '虛擬喇叭 · {0}': '虚拟音箱 · {0}',
+      '挑一個最像在你面前的頭型': '挑一个最像在你面前的头型',
+      '播放一首熟悉、人聲清楚的歌，戴上耳機。每一回合切換 A 和 B 聽聽看，選人聲比較像在你面前、在頭外面、聽起來自然的那個。': '播放一首熟悉、人声清楚的歌，戴上耳机。每一回合切换 A 和 B 听听看，选人声比较像在你面前、在头外面、听起来自然的那个。',
+      '第 {0} / {1} 回合': '第 {0} / {1} 回合',
+      '聽 A': '听 A',
+      '聽 B': '听 B',
+      'A 比較好': 'A 比较好',
+      'B 比較好': 'B 比较好',
+      '差不多': '差不多',
+      '最適合你的是：{0}': '最适合你的是：{0}',
+      '套用': '应用',
+      '還原': '还原',
+      '取消': '取消',
+      'iPhone 掃描頭型（進階）': 'iPhone 扫描头型（进阶）',
+      '1. 用有 Face ID 的 iPhone 和 3D 掃描 App 掃你的頭和兩邊耳朵，匯出 3D 網格（OBJ 或 STL）。耳朵的細節要清楚。': '1. 用有 Face ID 的 iPhone 和 3D 扫描 App 扫你的头和两边耳朵，导出 3D 网格（OBJ 或 STL）。耳朵的细节要清楚。',
+      '2. 在電腦上用開源的 Mesh2HRTF 做聲學模擬，算出 SOFA 檔（要跑好幾個小時）。': '2. 在电脑上用开源的 Mesh2HRTF 做声学模拟，算出 SOFA 文件（要跑好几个小时）。',
+      '3. 回到這裡按「匯入 SOFA」。': '3. 回到这里按「导入 SOFA」。',
+      '提醒：手機掃描的耳廓細節常常不夠，前後方向反而可能更容易混淆。多數人用內建頭型配合「幫我挑」就很準。': '提醒：手机扫描的耳廓细节常常不够，前后方向反而可能更容易混淆。多数人用内置头型配合「帮我挑」就很准。',
+      '知道了': '知道了',
     },
     ja: {
       '線性相位 EQ': 'リニアフェーズ EQ', '分聲道 EQ': 'チャンネル別 EQ', 'IR 摺積': 'IR 畳み込み', '多頻段壓縮': 'マルチバンドコンプ',
@@ -38,6 +116,45 @@
       '低、中、高三段各自壓縮，控制動態而不讓整體一起忽大忽小。': '低・中・高域を別々に圧縮し、全体が揺れずにダイナミクスを整えます。',
       '自動防削波': '自動クリップ防止', '延遲 {0} ms': '遅延 {0} ms', '頻率': '周波数', '類型': 'タイプ', '聲道': 'チャンネル',
       '分聲道 EQ · {0} 段': 'チャンネル別 EQ · {0} バンド', '沒有找到濾波器': 'フィルターが見つかりません', '已匯入 {0} 段': '{0} バンドを読み込みました',
+      '虛擬喇叭': 'バーチャルスピーカー',
+      '戴耳機時，讓聲音像從你面前的兩支喇叭傳來：空間變大，人聲仍在正中央、音色不變。': 'ヘッドホンでも、目の前の 2 本のスピーカーから鳴っているように聞こえます。空間は広がり、ボーカルは中央のまま、音色も変わりません。',
+      '頭型': '頭部',
+      '幫我挑': '選んでもらう',
+      '匯入 SOFA': 'SOFA を読み込む',
+      '喇叭角度': 'スピーカー角度',
+      '房間大小': '部屋の広さ',
+      '空間感': '空間の量',
+      '頭圍': '頭の大きさ',
+      '音色': '音色',
+      '保留原音色': '元の音色のまま',
+      '真實喇叭': '実際のスピーカー',
+      '小': '小',
+      '中': '中',
+      '大': '大',
+      '只有喇叭': 'スピーカーのみ',
+      '用 iPhone 掃描自己的頭型？': 'iPhone で自分の頭をスキャンするには？',
+      '刪除這個頭型': 'この頭部を削除',
+      '已匯入 {0}（{1} 個方向）': '{0} を読み込みました（{1} 方向）',
+      '匯入失敗：{0}': '読み込めませんでした：{0}',
+      '虛擬喇叭 · {0}': 'バーチャルスピーカー · {0}',
+      '挑一個最像在你面前的頭型': 'いちばん目の前で鳴っているように聞こえる頭部を探す',
+      '播放一首熟悉、人聲清楚的歌，戴上耳機。每一回合切換 A 和 B 聽聽看，選人聲比較像在你面前、在頭外面、聽起來自然的那個。': 'よく知っていてボーカルがはっきりした曲を、ヘッドホンで再生してください。各ラウンドで A と B を切り替えて聴き、ボーカルがより目の前・頭の外で自然に聞こえる方を選んでください。',
+      '第 {0} / {1} 回合': 'ラウンド {0} / {1}',
+      '聽 A': 'A を聴く',
+      '聽 B': 'B を聴く',
+      'A 比較好': 'A がいい',
+      'B 比較好': 'B がいい',
+      '差不多': '同じくらい',
+      '最適合你的是：{0}': 'あなたに合うのは：{0}',
+      '套用': '適用',
+      '還原': '元に戻す',
+      '取消': 'キャンセル',
+      'iPhone 掃描頭型（進階）': 'iPhone で頭部をスキャン（上級）',
+      '1. 用有 Face ID 的 iPhone 和 3D 掃描 App 掃你的頭和兩邊耳朵，匯出 3D 網格（OBJ 或 STL）。耳朵的細節要清楚。': '1. Face ID 搭載の iPhone と 3D スキャンアプリで頭と両耳をスキャンし、3D メッシュ（OBJ か STL）を書き出します。耳の細部がはっきり写るように。',
+      '2. 在電腦上用開源的 Mesh2HRTF 做聲學模擬，算出 SOFA 檔（要跑好幾個小時）。': '2. パソコンでオープンソースの Mesh2HRTF による音響シミュレーションを行い、SOFA ファイルを作ります（数時間かかります）。',
+      '3. 回到這裡按「匯入 SOFA」。': '3. ここに戻って「SOFA を読み込む」を押します。',
+      '提醒：手機掃描的耳廓細節常常不夠，前後方向反而可能更容易混淆。多數人用內建頭型配合「幫我挑」就很準。': '注意：スマホのスキャンでは耳の細部が足りないことが多く、前後の区別がかえって難しくなる場合があります。多くの人は内蔵の頭部と「選んでもらう」で十分です。',
+      '知道了': 'わかりました',
     },
   };
   // the stage's lines in the signal path (made by the module on the host side)
@@ -78,6 +195,9 @@
       let s = null, status = [], ready = false;
       const load = async () => { const r = await api.rpc('get'); s = r.settings; ready = r.ready !== false; status = r.status || []; };
       try { await load(); } catch (e) { console.error('[prodsp]', e); return; }
+      let heads = [];
+      const loadHeads = async () => { try { const r = await api.rpc('heads'); heads = (r && r.heads) || []; } catch (e) { console.error('[prodsp]', e); } };
+      loadHeads();
       let timer = 0;
       const send = () => { clearTimeout(timer); timer = setTimeout(async () => { try { const r = await api.rpc('set', { settings: s }); if (r && r.status) status = r.status; } catch (e) { console.error('[prodsp]', e); } }, 60); };
       const rate = () => (App.state.signal && App.state.signal.outputRate) || 48000;
@@ -92,6 +212,7 @@
           if (s.linearPhase) r.push(T('線性相位 EQ'));
           if (s.ir.on && s.ir.path) r.push(T('IR 摺積'));
           if (s.comp.on) r.push(T('多頻段壓縮'));
+          if (s.space && s.space.on) r.push(T('虛擬喇叭'));
           return r;
         },
         draw(box, ui) {
@@ -151,13 +272,120 @@
             });
           }
 
+          /* virtual speakers */
+          const sp = s.space, spKids = [h('div', { class: 'dsp-hint', style: { marginTop: 0 } }, T('戴耳機時，讓聲音像從你面前的兩支喇叭傳來：空間變大，人聲仍在正中央、音色不變。'))];
+          if (sp.on) {
+            const sel = h('select', { class: 'sel grow', onchange: () => set(x => { x.space.head = sel.value; }, true) });
+            const list = heads.length ? heads : [{ id: sp.head, name: sp.head }];
+            for (const hd of list) sel.append(h('option', { value: hd.id, selected: hd.id === sp.head }, hd.name));
+            const cur = list.find(x => x.id === sp.head);
+            spKids.push(h('div', { class: 'dsp-row prodsp-head' }, h('span', { class: 'dsp-lbl' }, T('頭型')), sel,
+              h('button', { class: 'btn small', onclick: () => pickHead() }, T('幫我挑')),
+              h('button', { class: 'btn small ghost', onclick: () => importSofa() }, T('匯入 SOFA')),
+              cur && cur.builtIn === false ? h('button', { class: 'btn small ghost', title: T('刪除這個頭型'), onclick: async () => {
+                try { const r = await api.rpc('deleteHead', { id: sp.head }); heads = r.heads || heads; if (r.settings) s = r.settings; ui.redraw(); } catch (e) { console.error('[prodsp]', e); }
+              } }, T('刪除')) : null));
+            const pct = v => `${Math.round(v)}%`;
+            spKids.push(ui.slide(T('喇叭角度'), 10, 60, 1, sp.angle, v => `±${Math.round(v)}°`, v => { sp.angle = v; send(); }),
+              ui.slide(T('房間大小'), 0, 100, 1, Math.round(sp.room * 100), v => v < 34 ? T('小') : v < 67 ? T('中') : T('大'), v => { sp.room = v / 100; send(); }),
+              ui.slide(T('空間感'), 0, 100, 1, Math.round(sp.amount * 100), v => +v === 0 ? T('只有喇叭') : pct(v), v => { sp.amount = v / 100; send(); }),
+              ui.slide(T('頭圍'), 80, 120, 1, Math.round(sp.size * 100), pct, v => { sp.size = v / 100; send(); }));
+            spKids.push(h('div', { class: 'dsp-row' }, h('span', { class: 'dsp-lbl' }, T('音色')),
+              h('div', { class: 'chips' }, ...[['original', T('保留原音色')], ['speakers', T('真實喇叭')]].map(([k, n]) =>
+                h('button', { class: 'chip' + (sp.timbre === k ? ' on' : ''), onclick: () => set(x => { x.space.timbre = k; }, true) }, n)))));
+            spKids.push(h('div', { class: 'dsp-hint' }, h('a', { href: '#', onclick: e => { e.preventDefault(); scanHelp(); } }, T('用 iPhone 掃描自己的頭型？'))));
+          }
+
           kids.push(opt(T('自動防削波'), '', s.autoPreamp, v => set(x => { x.autoPreamp = v; })));
           const head = st.latency > 0 ? h('small', { class: 'muted' }, T`延遲 ${Math.round(1000 * st.latency / rate())} ms`) : null;
           box.append(ui.card(on, h('span', null, 'De-Asspy', ' ', head || ''), ui.sw(s.on, v => set(x => { x.on = v; if (v && !App.settings.dsp.enabled) { App.settings.dsp.enabled = true; Host.call('dsp', App.settings.dsp); } })), ...kids));
           box.append(ui.card(on && s.ir.on, T('IR 摺積'), ui.sw(s.ir.on, v => set(x => { x.ir.on = v; if (v) x.on = true; })), ...irKids));
+          box.append(ui.card(on && sp.on, T('虛擬喇叭'), ui.sw(sp.on, v => set(x => { x.space.on = v; if (v) x.on = true; }, true)), ...spKids));
           box.append(ui.card(on && c.on, T('多頻段壓縮'), ui.sw(c.on, v => set(x => { x.comp.on = v; if (v) x.on = true; })), ...compKids));
         },
       });
+
+      /* a small dialog (MIKU's modal look) */
+      const dialog = (title, body, foot) => {
+        const scrim = h('div', { class: 'modal-scrim prodsp-scrim' });
+        const close = () => { scrim.remove(); document.removeEventListener('keydown', esc, true); };
+        const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); scrim.dispatchEvent(new Event('cancel')); } };
+        scrim.append(h('div', { class: 'modal prodsp-dialog' }, h('div', { class: 'modal-head' }, h('h2', null, title)), h('div', { class: 'modal-body' }, ...body), foot ? h('div', { class: 'prodsp-foot' }, ...foot) : null));
+        document.body.append(scrim); document.addEventListener('keydown', esc, true);
+        return { scrim, close };
+      };
+      const scanHelp = () => {
+        let d = null;
+        d = dialog(T('iPhone 掃描頭型（進階）'), [
+          h('p', null, T('1. 用有 Face ID 的 iPhone 和 3D 掃描 App 掃你的頭和兩邊耳朵，匯出 3D 網格（OBJ 或 STL）。耳朵的細節要清楚。')),
+          h('p', null, T('2. 在電腦上用開源的 Mesh2HRTF 做聲學模擬，算出 SOFA 檔（要跑好幾個小時）。')),
+          h('p', null, T('3. 回到這裡按「匯入 SOFA」。')),
+          h('p', { class: 'muted' }, T('提醒：手機掃描的耳廓細節常常不夠，前後方向反而可能更容易混淆。多數人用內建頭型配合「幫我挑」就很準。'))],
+          [h('button', { class: 'btn', onclick: () => d.close() }, T('知道了'))]);
+        d.scrim.addEventListener('cancel', () => d.close());
+      };
+
+      /* an imported SOFA file: converted here (prodsp-hrtf.js), saved by the module */
+      const importSofa = async () => {
+        try {
+          const r = await api.rpc('pickSofa'); if (!r || !r.data) return;
+          const bin = atob(r.data), buf = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+          const out = await DeAsspyHrtf.fromSofa(buf.buffer);
+          let b64 = ''; for (let i = 0; i < out.bytes.length; i += 0x8000) b64 += String.fromCharCode.apply(null, out.bytes.subarray(i, i + 0x8000));
+          const saved = await api.rpc('importHead', { name: r.name, data: btoa(b64) });
+          heads = saved.heads || heads;
+          s.space.head = saved.id; s.space.on = true; s.on = true; send();
+          toast(T`已匯入 ${r.name}（${out.directions} 個方向）`);
+          redrawPanel();
+        } catch (e) { console.error('[prodsp]', e); toast(T`匯入失敗：${e.message || e}`); }
+      };
+      const redrawPanel = () => { try { typeof Dsp !== 'undefined' && Dsp.render && Dsp.render(); } catch { } };
+
+      /* 「幫我挑」: the heads against each other, two at a time, on what is playing. The candidates only preview (never
+       * saved); closing, or a choice not applied, puts the settings back as they were. A and B are shuffled each round. */
+      const pickHead = async () => {
+        await loadHeads();
+        const ids = heads.map(x => x.id);
+        if (ids.length < 2) return;
+        const orig = JSON.parse(JSON.stringify(s));
+        const preview = id => api.rpc('preview', { settings: { ...orig, on: true, space: { ...orig.space, on: true, head: id } } }).catch(e => console.error('[prodsp]', e));
+        const pairs = []; for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) pairs.push(Math.random() < 0.5 ? [ids[i], ids[j]] : [ids[j], ids[i]]);
+        for (let i = pairs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pairs[i], pairs[j]] = [pairs[j], pairs[i]]; }
+        const rounds = pairs.slice(0, 10), score = Object.fromEntries(ids.map(x => [x, 0]));
+        let round = 0, playing = 0, done = false;
+        const name = id => (heads.find(x => x.id === id) || {}).name || id;
+        const body = h('div', { class: 'prodsp-pick' }), foot = h('div', { class: 'prodsp-pick-foot' });
+        const d = dialog(T('挑一個最像在你面前的頭型'), [h('p', { class: 'muted' }, T('播放一首熟悉、人聲清楚的歌，戴上耳機。每一回合切換 A 和 B 聽聽看，選人聲比較像在你面前、在頭外面、聽起來自然的那個。')), body], [foot]);
+        const restore = () => api.rpc('set', { settings: orig }).catch(e => console.error('[prodsp]', e));
+        const finish = applyId => {
+          done = true; d.close();
+          if (applyId) { s = { ...orig, on: true, space: { ...orig.space, on: true, head: applyId } }; send(); } else { s = orig; restore(); }
+          redrawPanel();
+        };
+        d.scrim.addEventListener('cancel', () => finish(null));
+        const draw = () => {
+          body.textContent = ''; foot.textContent = '';
+          if (round >= rounds.length) {
+            const best = ids.slice().sort((a, b) => score[b] - score[a])[0];
+            preview(best);
+            body.append(h('div', { class: 'prodsp-pick-result' }, T`最適合你的是：${name(best)}`));
+            foot.append(h('button', { class: 'btn', onclick: () => finish(best) }, T('套用')), h('button', { class: 'btn ghost', onclick: () => finish(null) }, T('還原')));
+            return;
+          }
+          const [a, b] = rounds[round];
+          const play = k => { playing = k; preview(k === 1 ? a : b); draw(); };
+          const pick = w => { if (w === 1) score[a] += 1; else if (w === 2) score[b] += 1; else { score[a] += 0.5; score[b] += 0.5; } round++; playing = 0; draw(); if (round < rounds.length) play(1); };
+          body.append(h('div', { class: 'prodsp-pick-round muted' }, T`第 ${round + 1} / ${rounds.length} 回合`),
+            h('div', { class: 'chips prodsp-ab' },
+              h('button', { class: 'chip' + (playing === 1 ? ' on' : ''), onclick: () => play(1) }, T('聽 A')),
+              h('button', { class: 'chip' + (playing === 2 ? ' on' : ''), onclick: () => play(2) }, T('聽 B'))));
+          foot.append(h('button', { class: 'btn', onclick: () => pick(1) }, T('A 比較好')), h('button', { class: 'btn ghost', onclick: () => pick(0) }, T('差不多')),
+            h('button', { class: 'btn', onclick: () => pick(2) }, T('B 比較好')), h('span', { class: 'grow' }), h('button', { class: 'btn ghost', onclick: () => finish(null) }, T('取消')));
+          if (!playing) play(1);
+        };
+        draw();
+      };
       // the stage's state (delay, an IR that did not load) after a change
       api.on && api.on('status', st => { status = st || []; });
     },

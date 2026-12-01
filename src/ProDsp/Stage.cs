@@ -45,11 +45,15 @@ sealed unsafe class Stage : IDspStage
                         linear.Add(new Native.Band { Type = Native.TypeOf(b.Type), Freq = b.Freq, GainDb = b.Gain, Q = b.Q });
             }
             byte[] path = s.On && s.Ir.On && !string.IsNullOrEmpty(s.Ir.Path) ? Encoding.UTF8.GetBytes(s.Ir.Path + "\0") : null;
+            var sp = s.Space ?? new SpaceSettings();
+            string head = s.On && sp.On ? _ext.HeadPath(sp.Head) : null;
+            byte[] hrtf = string.IsNullOrEmpty(head) ? null : Encoding.UTF8.GetBytes(head + "\0");
             var bandArr = bands.ToArray(); var linArr = linear.ToArray();
             var err = new byte[256];
             fixed (Native.Band* pb = bandArr)
             fixed (Native.Band* pl = linArr)
             fixed (byte* pp = path)
+            fixed (byte* ph = hrtf)
             fixed (byte* pe = err)
             {
                 var c = new Native.Config
@@ -58,6 +62,8 @@ sealed unsafe class Stage : IDspStage
                     IrPath = pp, IrGainDb = s.Ir.Gain, Comp = s.On && s.Comp.On ? 1 : 0,
                     CompLo = s.Comp.Lo, CompHi = s.Comp.Hi, CompAttackMs = s.Comp.Attack, CompReleaseMs = s.Comp.Release,
                     AutoPreamp = s.AutoPreamp ? 1 : 0,
+                    Space = hrtf != null ? 1 : 0, SpaceTimbre = sp.Timbre == "speakers" ? 1 : 0, HrtfPath = ph,
+                    SpaceAngle = sp.Angle, SpaceRoom = sp.Room, SpaceAmount = sp.Amount, SpaceHead = sp.Size,
                 };
                 for (int i = 0; i < 3; i++)
                 {
