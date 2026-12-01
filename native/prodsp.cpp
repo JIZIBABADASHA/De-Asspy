@@ -867,6 +867,7 @@ void prodsp_process(prodsp *p, double *buf, int frames) {
     }
     p->comp.input_gain = p->input_gain.load(std::memory_order_relaxed);
     const bool byp = p->bypass.load(std::memory_order_relaxed);
+    if (p->clock == 0) p->byp = byp ? 1 : 0;   // a fresh stream starts at its bypass state: nothing to fade from
     const double step10 = 1.0 / p->fade10;
     for (int i = 0; i < frames; ++i) {
         control(p);
