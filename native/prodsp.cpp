@@ -336,7 +336,7 @@ private:
     bool on_ = false;
 };
 
-constexpr int kMaxBands = 32;
+constexpr int kMaxBands = 64;   // sections per channel
 struct Sec { double c[5]; };
 
 // What configure() posts.
@@ -355,6 +355,23 @@ struct Built {
 const char *kTypes[] = {"PK", "LSC", "HSC", "LP", "HP"};
 const char *type_name(int t) { return t >= 0 && t <= 4 ? kTypes[t] : "PK"; }
 double clean(double v, double lo, double hi, double d) { return std::isnan(v) ? d : std::clamp(v, lo, hi); }
+constexpr int kLp1 = 100, kHp1 = 101;   // internal: first-order sections
+
+// a band as its sections (a steep pass filter: Butterworth, one biquad per 12 dB / octave and a first-order one for an odd
+// multiple of 6; a tilt: two gentle shelves around its frequency)
+template <class F> void sections(const prodsp_band &x, F &&add) {
+    if (x.type == PRODSP_LPN || x.type == PRODSP_HPN) {
+        const int n = std::clamp(int(std::lround(clean(x.q, 6.0, 96.0, 12.0) / 6)), 1, 16);
+        prodsp_band s = x; s.type = x.type == PRODSP_LPN ? PRODSP_LP : PRODSP_HP;
+        for (int k = 1; k <= n / 2; ++k) { s.q = 1 / (2 * std::sin((2 * k - 1) * M_PI / (2 * n))); add(s); }
+        if (n % 2) { s.type = x.type == PRODSP_LPN ? kLp1 : kHp1; add(s); }
+    } else if (x.type == PRODSP_TILT) {
+        const double g = clean(x.gain_db, -30.0, 30.0, 0.0) / 2;
+        prodsp_band s = x; s.q = 0.5;
+        s.type = PRODSP_LSC; s.gain_db = -g; add(s);
+        s.type = PRODSP_HSC; s.gain_db = g; add(s);
+    } else add(x);
+}
 
 // MIKU's RBJ biquads (windows/Audio/Dsp.cs Biquad.Create): b0 b1 b2 a1 a2
 void design(const prodsp_band &b, double rate, double *o) {
@@ -370,6 +387,13 @@ void design(const prodsp_band &b, double rate, double *o) {
             b0 = A * ((A + 1) + (A - 1) * c + sq); b1 = -2 * A * ((A - 1) + (A + 1) * c); b2 = A * ((A + 1) + (A - 1) * c - sq);
             a0 = (A + 1) - (A - 1) * c + sq; a1 = 2 * ((A - 1) - (A + 1) * c); a2 = (A + 1) - (A - 1) * c - sq; break;
         case PRODSP_LP: b0 = (1 - c) / 2; b1 = 1 - c; b2 = (1 - c) / 2; a0 = 1 + al; a1 = -2 * c; a2 = 1 - al; break;
+        case PRODSP_NOTCH: b0 = 1; b1 = -2 * c; b2 = 1; a0 = 1 + al; a1 = -2 * c; a2 = 1 - al; break;
+        case PRODSP_BP: b0 = al * A * A; b1 = 0; b2 = -al * A * A; a0 = 1 + al; a1 = -2 * c; a2 = 1 - al; break;
+        case kLp1: case kHp1: {   // first order (the odd part of a steep pass filter)
+            const double k = std::tan(w / 2);
+            if (b.type == kLp1) { b0 = k; b1 = k; } else { b0 = 1; b1 = -1; }
+            b2 = 0; a0 = 1 + k; a1 = k - 1; a2 = 0; break;
+        }
         case PRODSP_HP: b0 = (1 + c) / 2; b1 = -(1 + c); b2 = (1 + c) / 2; a0 = 1 + al; a1 = -2 * c; a2 = 1 - al; break;
         default: b0 = 1 + al * A; b1 = -2 * c; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * c; a2 = 1 - al / A;
     }
@@ -856,8 +880,12 @@ int prodsp_configure(prodsp *p, const prodsp_config *c, char *err, int err_len) 
     b->seq = ++p->seq;
     for (int i = 0; i < cfg.n_bands && cfg.bands; ++i) {
         const prodsp_band &x = cfg.bands[i];
-        const int g = std::clamp(x.ch, 0, 3);
-        if (b->n[g] < kMaxBands) design(x, rate, b->sec[g][b->n[g]++].c);
+        if (x.type < PRODSP_PK || x.type > PRODSP_HPN) continue;
+        const int ch = std::clamp(x.ch, 0, 4);
+        sections(x, [&](const prodsp_band &s) {
+            for (int g = ch == PRODSP_LR ? 0 : ch; g <= (ch == PRODSP_LR ? 1 : ch); ++g)
+                if (b->n[g] < kMaxBands) design(s, rate, b->sec[g][b->n[g]++].c);
+        });
     }
     // the kernel: the last one is kept while only other settings change; the IR's gain is a gain on the wet signal,
     // not in it. A builder's kernel (Web Audio) comes as a block, taken over here.

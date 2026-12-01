@@ -13,7 +13,7 @@
 //             meanwhile; the change then crossfades as usual). While settings want a kernel, process() also makes the
 //             convolver's buffers in pieces (once), so the worker's build time covers that.
 // configure(settings, hostEq, ir) with the IR's samples still builds in place (tests, a worker-less page).
-const T = { PK: 0, LSC: 1, HSC: 2, LP: 3, HP: 4 }, C = { L: 0, R: 1, M: 2, S: 3 };
+const T = { PK: 0, LSC: 1, HSC: 2, LP: 3, HP: 4, NOTCH: 5, BP: 6, TILT: 7 }, C = { L: 0, R: 1, M: 2, S: 3, LR: 4 };
 const CFG = 240;              // sizeof(prodsp_config) on wasm32 (checked in prodsp_wasm.cpp); offsets below are its fields'
 const PIECE = 1 << 16;        // bytes of a kernel copied per audio callback (new memory's first touch: ~30 us)
 
@@ -32,7 +32,7 @@ function parts(settings, hostEq, ir) {
   const s = settings || {}, on = s.on !== false;
   return {
     s, on,
-    bands: on ? (s.bands || []).filter(b => b.on !== false && (b.gain || b.type === 'LP' || b.type === 'HP')).slice(0, 128) : [],
+    bands: on ? (s.bands || []).filter(b => b.on !== false && (b.gain || ['LP', 'HP', 'NOTCH', 'BP'].includes(b.type))).slice(0, 128) : [],
     linear: on && s.linearPhase ? (hostEq || []).slice(0, 64) : [],
     irOn: !!(on && s.ir && s.ir.on),
     useIr: !!(on && s.ir && s.ir.on && ir && ir.frames > 0 && ir.samples),
@@ -108,8 +108,10 @@ class ConfigBlock {
     const dv = new DataView(x.memory.buffer);
     new Uint8Array(x.memory.buffer, base, CFG).fill(0);
     const band = (at, b, ch) => {
-      dv.setInt32(at, T[b.type] ?? 0, true); dv.setInt32(at + 4, ch, true);
-      dv.setFloat64(at + 8, +b.fc || 1000, true); dv.setFloat64(at + 16, +b.gain || 0, true); dv.setFloat64(at + 24, +b.q || 0.707, true);
+      // a steeper LP / HP: LPN / HPN (8 / 9) with the slope in dB / octave for Q
+      const steep = (b.type === 'LP' || b.type === 'HP') && b.slope && b.slope !== 12;
+      dv.setInt32(at, steep ? (b.type === 'LP' ? 8 : 9) : T[b.type] ?? 0, true); dv.setInt32(at + 4, ch, true);
+      dv.setFloat64(at + 8, +b.fc || 1000, true); dv.setFloat64(at + 16, +b.gain || 0, true); dv.setFloat64(at + 24, steep ? b.slope : +b.q || 0.707, true);
     };
     q.bands.forEach((b, i) => band(bandsAt + 32 * i, b, C[b.ch] ?? 0));
     linear.forEach((b, i) => band(linAt + 32 * i, b, 0));

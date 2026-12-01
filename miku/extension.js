@@ -34,8 +34,9 @@ function clean(s) {
   return {
     on: o.on !== false,
     bands: (Array.isArray(o.bands) ? o.bands : []).slice(0, 32).map(b => ({
-      on: b && b.on !== false, type: pick(b && b.type, ['PK', 'LSC', 'HSC', 'LP', 'HP'], 'PK'), ch: pick(b && b.ch, ['L', 'R', 'M', 'S'], 'L'),
+      on: b && b.on !== false, type: pick(b && b.type, ['PK', 'LSC', 'HSC', 'LP', 'HP', 'NOTCH', 'BP', 'TILT'], 'PK'), ch: pick(b && b.ch, ['L', 'R', 'LR', 'M', 'S'], 'L'),
       fc: num(b && b.fc, 10, 24000, 1000), gain: num(b && b.gain, -30, 30, 0), q: num(b && b.q, 0.05, 40, 0.707),
+      slope: Math.round(num(b && b.slope, 6, 96, 12) / 6) * 6,
     })),
     bandsOn: o.bandsOn !== false,
     linearPhase: !!o.linearPhase,
@@ -149,7 +150,7 @@ module.exports = {
     summary() {
       const s = settings;
       if (!s.on) return null;
-      const parts = [], n = !s.bandsOn ? 0 : s.bands.filter(b => b.on && (b.gain || b.type === 'LP' || b.type === 'HP')).length;
+      const parts = [], n = !s.bandsOn ? 0 : s.bands.filter(b => b.on && (b.gain || ['LP', 'HP', 'NOTCH', 'BP'].includes(b.type))).length;
       if (n) parts.push(`分聲道 EQ · ${n} 段`);
       if (s.linearPhase) parts.push('線性相位 EQ');
       if (s.ir.on && s.ir.path) parts.push('IR · ' + path.basename(s.ir.path));

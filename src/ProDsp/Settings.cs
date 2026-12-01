@@ -44,6 +44,8 @@ public sealed class ProBand
     public double Fc { get; set; } = 1000;
     public double Gain { get; set; }
     public double Q { get; set; } = 0.707;
+    /// <summary>LP / HP: dB per octave, 6 .. 96 (12: the RBJ filter with its Q).</summary>
+    public int Slope { get; set; } = 12;
 }
 
 public sealed class IrSettings

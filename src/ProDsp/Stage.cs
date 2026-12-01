@@ -37,8 +37,7 @@ sealed unsafe class Stage : IDspStage
                 if (s.BandsOn) foreach (var b in s.Bands)
                 {
                     int ch = Native.ChannelOf(b.Ch);
-                    if (b.On && ch >= 0 && (b.Gain != 0 || b.Type is "LP" or "HP"))
-                        bands.Add(new Native.Band { Type = Native.TypeOf(b.Type), Ch = ch, Freq = b.Fc, GainDb = b.Gain, Q = b.Q });
+                    if (b.On && ch >= 0 && Native.Shapes(b)) bands.Add(Native.BandOf(b, ch));
                 }
                 if (s.LinearPhase)
                     foreach (var b in _hostEq)

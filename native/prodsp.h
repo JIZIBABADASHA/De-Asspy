@@ -51,18 +51,22 @@ extern "C" {
 
 #define PRODSP_ABI 1
 
-enum { PRODSP_PK = 0, PRODSP_LSC = 1, PRODSP_HSC = 2, PRODSP_LP = 3, PRODSP_HP = 4 };
-enum { PRODSP_L = 0, PRODSP_R = 1, PRODSP_M = 2, PRODSP_S = 3 };
+enum { PRODSP_PK = 0, PRODSP_LSC = 1, PRODSP_HSC = 2, PRODSP_LP = 3, PRODSP_HP = 4,
+       /* added in ABI 1 (per-channel bands only): a notch, a band-pass (its gain the level at the centre), a tilt around
+        * freq (gain: high minus low), and Butterworth low / high pass of any slope (q: the slope in dB / octave, 6 .. 96) */
+       PRODSP_NOTCH = 5, PRODSP_BP = 6, PRODSP_TILT = 7, PRODSP_LPN = 8, PRODSP_HPN = 9 };
+enum { PRODSP_L = 0, PRODSP_R = 1, PRODSP_M = 2, PRODSP_S = 3, PRODSP_LR = 4 /* both left and right */ };
 
 typedef struct prodsp_band {
-    int type;          /* PRODSP_PK .. PRODSP_HP (MIKU's RBJ designs; the shelves take Q) */
-    int ch;            /* PRODSP_L .. PRODSP_S; ignored for the linear-phase bands */
+    int type;          /* PRODSP_PK .. PRODSP_HPN (MIKU's RBJ designs; the shelves take Q) */
+    int ch;            /* PRODSP_L .. PRODSP_LR; ignored for the linear-phase bands */
     double freq, gain_db, q;
 } prodsp_band;
 
 typedef struct prodsp_config {
     int size;                       /* sizeof(prodsp_config) */
-    int n_bands;                    /* bands on one channel or mid / side (at most 32 per channel) */
+    int n_bands;                    /* bands on one channel or mid / side (at most 64 sections per channel; a steep pass
+                                     * filter takes one per 12 dB / octave) */
     const prodsp_band *bands;
     int n_linear;                   /* both-channel bands as the linear-phase FIR (0: none) */
     const prodsp_band *linear;
